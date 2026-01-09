@@ -5,7 +5,6 @@ import { Dashboard } from './pages/Dashboard';
 import { Home } from './pages/Home';
 import { Timeline } from './pages/Timeline';
 import { Risks } from './pages/Risks';
-import { OwnerIntelligence } from './pages/OwnerIntelligence';
 import './styles/variables.css';
 
 function App() {
@@ -18,7 +17,6 @@ function App() {
         <Route path="/puppy" element={<Home />} />
         <Route path="/timeline" element={<Timeline />} />
         <Route path="/risks" element={<Risks />} />
-        <Route path="/owner-intelligence" element={<OwnerIntelligence />} />
       </Routes>
     </BrowserRouter>
   );

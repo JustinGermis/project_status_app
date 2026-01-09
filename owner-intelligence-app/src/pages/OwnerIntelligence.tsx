@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   Users,
   Clock,
   MapPin,
@@ -13,7 +11,6 @@ import {
   Brain,
   Moon,
   Sun,
-  CloudRain,
   Shield,
   Gamepad2,
   PieChart,
@@ -76,7 +73,6 @@ interface ClaimBehavior {
 }
 
 export function OwnerIntelligence() {
-  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [populationStats, setPopulationStats] = useState<PopulationStats | null>(null);
   const [anxietyProfile, setAnxietyProfile] = useState<AnxietyProfile | null>(null);
@@ -156,7 +152,6 @@ export function OwnerIntelligence() {
     if (!triages) return;
 
     const userTriages = new Map<string, { total: number; booked: number; lateNight: number }>();
-    let totalLateNight = 0;
 
     triages.forEach(t => {
       const user = userTriages.get(t.user_id) || { total: 0, booked: 0, lateNight: 0 };
@@ -167,7 +162,6 @@ export function OwnerIntelligence() {
         const hour = new Date(t.session_start).getHours();
         if (hour >= 22 || hour < 6) {
           user.lateNight++;
-          totalLateNight++;
         }
       } catch { /* ignore */ }
 
@@ -363,9 +357,6 @@ export function OwnerIntelligence() {
     <div className="owner-intelligence">
       <header className="oi-header">
         <div className="container">
-          <button className="back-btn" onClick={() => navigate('/')}>
-            <ArrowLeft size={20} />
-          </button>
           <div className="header-content">
             <div className="header-icon">
               <Brain size={24} />
