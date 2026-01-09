@@ -719,3 +719,486 @@ This data could:
 
 *Document generated: January 2026*
 *Based on synthetic data correlation analysis across PitPat, Waggel, Joii, and Biscuit datasets*
+
+---
+
+## Part 14: Field-Level Correlation Opportunities
+
+These ideas are grounded in specific data fields and observable patterns in the actual dataset.
+
+### 14.1 Hourly Activity Fingerprints
+
+**Data fields:** `pitpat_activity_data.hour`, `pitpat_activity_data.activity_type`
+
+The data shows clear bimodal peaks: 7-9am (morning walk) and 5-7pm (evening walk). But deviations from this pattern reveal owner circumstances:
+
+| Pattern | Inference | Application |
+|---------|-----------|-------------|
+| Midday activity spikes (11am-2pm) | Work-from-home owner | Lower separation anxiety risk, different contact time preferences |
+| Night activity (10pm-6am) | Shift worker or insomnia | May miss appointment windows, adjust communication timing |
+| Consistent throughout day | Retired or unemployed | Higher engagement potential, more time for care |
+| Single daily peak only | Time-constrained owner | Higher risk of missed preventive care |
+| Weekend-only activity | Working professional | Pet may be understimulated weekdays |
+
+**Concrete implementation:** Build an "owner availability profile" from hour-of-activity distribution. Use for:
+- Optimal consultation scheduling
+- Predicting policy renewal (engaged owners renew)
+- Marketing campaign timing
+
+---
+
+### 14.2 Goal Achievement as Health Predictor
+
+**Data fields:** `pitpat_daily_summaries.goal_achieved`, `goal_percentage`, `vs_yesterday_change`
+
+Current data shows 46.4% goal achievement rate with average 97.9% goal completion. The `vs_yesterday_change` field is underutilized.
+
+**Specific signals:**
+
+| Signal | Threshold | Meaning |
+|--------|-----------|---------|
+| goal_percentage drops >20% for 3+ days | 3-day rolling average | Early illness indicator |
+| vs_yesterday_change consistently negative | 5+ days trending down | Chronic condition onset or owner life change |
+| Goal achieved → not achieved suddenly | Binary flip | Acute event (injury, illness, weather) |
+| Goal percentage volatility | Std dev > 15% weekly | Unstable routine, potentially stressed household |
+
+**Concrete implementation:**
+1. Create `health_alert_score` combining: consecutive days below 80% goal + negative vs_yesterday trend + deviation from breed baseline
+2. Trigger: When score exceeds threshold, prompt Joii triage or Waggel preventive outreach
+3. Track: Does early intervention reduce claim severity?
+
+---
+
+### 14.3 Data Completeness as Behavioral Signal
+
+**Data field:** `pitpat_daily_summaries.data_completeness`
+
+This field (0.0-1.0) indicates how much of the day the device recorded. Low completeness reveals:
+
+| Completeness | Possible Cause | Action |
+|--------------|----------------|--------|
+| Sudden drop to <0.3 | Device removed (vet visit, grooming, bath) | Cross-check with Joii consultation timing |
+| Gradual decline over weeks | Owner disengagement | Retention risk, proactive outreach |
+| Consistently <0.5 | Poor device fit or owner neglect | Device support intervention |
+| Zero for 3+ days | Travel, boarding, or serious illness | If no boarding partner data, check welfare |
+
+**Concrete implementation:**
+- Alert when data_completeness drops >50% vs 7-day average
+- Cross-reference with Biscuit GPS: if GPS walks continue but PitPat data drops, device issue
+- If both drop, owner may be traveling (with or without pet)
+
+---
+
+### 14.4 Weather-Adjusted Owner Commitment Scoring
+
+**Data fields:** `biscuit_activities.weather_condition`, `duration_minutes`, `distance_km`
+
+Current data shows walks happen in all weather with similar duration (29-34 min average). But the key insight is WHO walks in bad weather:
+
+**Observed pattern:**
+- Sunny: 129 walks (baseline)
+- Rain: 40 walks (31% of sunny rate)
+- Windy: 15 walks (12% of sunny rate) but longest average duration (34 min)
+
+**Owner commitment tiers:**
+1. **Fair-weather only**: Only walks when sunny/partly_cloudy → Lower commitment score
+2. **Rain tolerant**: Maintains walks in light_rain/rain → Medium commitment
+3. **All-weather**: Walks in windy/rain with full duration → High commitment
+
+**Concrete implementation:**
+- Calculate `weather_commitment_score` = (bad_weather_walks / good_weather_walks) × (bad_weather_duration / good_weather_duration)
+- Hypothesis: High commitment owners have lower claim rates (better overall care)
+- Test: Correlate score with Waggel claim frequency
+
+---
+
+### 14.5 Body Condition Score → Claim Category Prediction
+
+**Data fields:** `pitpat_weight_tracking.body_condition_score`, `waggel_claims.condition_category`
+
+Current BCS distribution: mostly 4-5 (healthy), with 14 dogs at BCS 7 (overweight) and 35 at BCS 3 (underweight).
+
+**Predicted correlations:**
+
+| BCS | Expected Claim Categories | Intervention |
+|-----|--------------------------|--------------|
+| 3 (underweight) | Digestive, parasites, dental | Nutrition consultation, parasite screening |
+| 6-7 (overweight) | Musculoskeletal, joint, diabetes | Weight management program, joint supplements |
+| Rapid BCS change (±2 in 3 months) | Endocrine, cancer, GI | Urgent health screening |
+
+**Concrete implementation:**
+1. For dogs with BCS ≥6, calculate: does their claim rate for musculoskeletal exceed breed average?
+2. Create "weight trajectory" metric: BCS trend over 6+ months
+3. Trigger preventive Joii consultation when BCS leaves 4-5 range
+
+---
+
+### 14.6 AI Triage Confidence × User Action → Claim Prediction
+
+**Data fields:** `joii_ai_triage_sessions.confidence_score`, `urgency_level`, `user_action`
+
+Current data shows 21 low-confidence (<0.7) cases in "low urgency" where AI was uncertain.
+
+**The gap analysis:**
+
+| Confidence | Urgency | User Action | Risk |
+|------------|---------|-------------|------|
+| High (>0.8) | Low | self_care | Low - AI confident, owner followed advice |
+| High (>0.8) | High | book_consultation | Low - appropriate escalation |
+| Low (<0.7) | Low | self_care | **HIGH RISK** - AI uncertain, owner didn't escalate |
+| Low (<0.7) | Any | ignored (no action) | **CRITICAL** - needs follow-up |
+
+**Concrete implementation:**
+1. Flag all triage sessions where confidence <0.7 AND user_action = "self_care"
+2. Track: do these cases result in claims within 30 days at higher rate?
+3. If yes, trigger automatic follow-up message: "How is [pet] doing? Our vet team noticed your symptoms could develop..."
+4. Quantify: "Prevented claims from low-confidence triage follow-up"
+
+---
+
+### 14.7 Breed Activity Deviation Scoring
+
+**Data fields:** `pitpat_dogs.breed`, `activity_level`, `pitpat_daily_summaries.total_active_minutes`
+
+Current data shows breed-typical activity levels (German Shepherds: 93% high/very_high; French Bulldogs: 36% low).
+
+**The insight:** Dogs that deviate from breed norms are signals:
+
+| Deviation | Possible Cause | Action |
+|-----------|----------------|--------|
+| High-energy breed, low activity | Illness, injury, depression, poor environment | Health check prompt |
+| Low-energy breed, high activity | Anxiety, pain-driven pacing, excellent care | Differentiate via pattern analysis |
+| Sudden change from breed norm | Acute event | Immediate alert |
+
+**Concrete implementation:**
+1. Calculate `breed_deviation_score` = (dog's avg activity - breed avg) / breed std dev
+2. Dogs >2 std dev below breed norm: flag for health review
+3. Cross-reference: do high-deviation dogs have different claim patterns?
+
+---
+
+### 14.8 Consultation-to-Claim Pathway Tracking
+
+**Data fields:** `joii_consultations.symptoms_reported`, `condition_category`, `waggel_claims.condition_category`, `diagnosis_code`
+
+Current consultation data: 72% resolved, 9.4% referred, 18.6% ongoing.
+
+**Track the pathway:**
+
+```
+Joii symptom → Joii diagnosis → Claim (Y/N) → Claim amount
+```
+
+**Specific questions this answers:**
+
+1. Which Joii symptoms most often lead to claims within 90 days?
+   - If "limping" (top symptom) leads to claims 40% of time, it's high-signal
+   - If "scratching" leads to claims 5% of time, it's low-signal
+
+2. Do prescriptions prevent claims?
+   - 51.8% of consultations result in prescription
+   - Track: prescription issued → claim rate vs no prescription → claim rate
+
+3. Which "resolved" cases re-emerge as claims?
+   - "Resolved" consultation followed by claim = misdiagnosis or undertreated
+   - Feed back to improve AI triage and vet protocols
+
+**Concrete implementation:**
+Build a `symptom_to_claim_matrix`:
+
+| Symptom | Consultations | Claims within 90d | Claim Rate | Avg Claim £ |
+|---------|---------------|-------------------|------------|-------------|
+| Limping | 77 | ? | ?% | £? |
+| Loss of Appetite | 73 | ? | ?% | £? |
+| Vomiting | 58 | ? | ?% | £? |
+
+---
+
+### 14.9 Risk Tier Recalibration via Activity Data
+
+**Data fields:** `waggel_risk_assessments.risk_tier`, `total_risk_score`, `pitpat_daily_summaries.*`
+
+Current risk tiers show clear separation:
+- Low: 15% claim probability, £501 estimated cost
+- Medium: 27% claim probability, £636 estimated cost
+- High: 43% claim probability, £864 estimated cost
+
+**The opportunity:** Risk scores are calculated at policy inception. Activity data can continuously recalibrate:
+
+| Original Tier | Activity Signal | Recalibrated Tier |
+|---------------|-----------------|-------------------|
+| High | Consistently exceeds activity goals | Medium (active dog may be healthier) |
+| Low | Activity declining month-over-month | Medium (developing condition?) |
+| Medium | Maintains breed-appropriate activity | Confirmed Medium |
+| Any | Weight gain + activity decline | Upgrade risk |
+
+**Concrete implementation:**
+1. Create `dynamic_risk_modifier` based on 90-day rolling activity data
+2. Calculate: `adjusted_risk_score = static_risk_score × dynamic_risk_modifier`
+3. Test: Does dynamic scoring improve claim prediction accuracy?
+4. Business case: Offer premium discounts for sustained healthy activity
+
+---
+
+### 14.10 Vaccination Compliance Patterns
+
+**Data field:** `waggel_pets.vaccination_records` (JSON array)
+
+The vaccination_records field contains full history with dates and vet names. Currently used for verification, but deeper patterns exist:
+
+**Observable patterns:**
+
+| Pattern | Inference | Action |
+|---------|-----------|--------|
+| Vaccinations always on schedule | Highly compliant owner | Lower risk, loyalty program candidate |
+| Vaccinations 1-3 months late | Busy/forgetful but compliant | Reminder campaign effective |
+| Vaccinations 6+ months overdue | Financial stress or philosophical objection | Different intervention needed |
+| Multiple vets for vaccinations | Moving frequently or vet-shopping | Investigate - could indicate claim issues |
+| Same vet for years | Stable, established care | Lower risk, trust relationship |
+
+**Concrete implementation:**
+1. Parse vaccination_records JSON to calculate `vaccination_delay_score`
+2. Correlate with claim timing and fraud_risk_score
+3. Identify: do late vaccinators have higher preventable disease claims?
+
+---
+
+### 14.11 Multi-Symptom Clustering
+
+**Data fields:** `joii_ai_triage_sessions.symptom_inputs` (JSON), `conditions_assessed`
+
+The symptom_inputs field contains structured data: `{"primary": "Limping", "duration": ">1 week", "severity": "low", "additional": ["lethargy"]}`
+
+**Pattern mining:**
+
+| Primary + Additional | Likely Condition | Early Intervention |
+|---------------------|------------------|-------------------|
+| Limping + lethargy | Systemic illness, not just injury | Blood work recommended |
+| Vomiting + loss of appetite | GI infection or obstruction | Monitor for 24h, then urgent |
+| Scratching + lethargy | Allergic reaction or parasites | Antihistamine trial |
+| Coughing + lethargy | Respiratory infection | Isolation, vet if worsens |
+
+**Concrete implementation:**
+1. Build symptom co-occurrence matrix from historical triage data
+2. Identify high-risk combinations that current AI may underweight
+3. When high-risk combo detected, auto-upgrade urgency level
+
+---
+
+### 14.12 Postcode-Level Intelligence
+
+**Data fields:** `waggel_customers.postcode`, `pitpat_users.postcode`, `biscuit_activities.start_latitude/longitude`, `waggel_claims.vet_clinic_postcode`
+
+Postcodes enable geographic correlation:
+
+**Analyses:**
+
+1. **Claim hotspots**: Which postcodes have highest claim rates?
+   - Control for breed/age distribution
+   - Remaining variance = environmental or socioeconomic
+
+2. **Vet clinic performance**:
+   - `vet_clinic_postcode` in claims data
+   - Which clinics have higher treatment costs for same conditions?
+   - Which have better outcomes (fewer repeat claims)?
+
+3. **Walking route safety**:
+   - GPS coordinates from Biscuit → map to postcodes
+   - Correlate with injury claims
+   - Identify dangerous areas (traffic, toxins, aggressive dogs)
+
+4. **Postcode → owner wealth proxy**:
+   - Premium policy types by postcode
+   - Cross-reference with claim filing behavior
+
+**Concrete implementation:**
+- Build `postcode_risk_index` combining claim rate, vet cost, injury frequency
+- Adjust premiums by postcode (if legally permitted)
+- Surface in Biscuit: "Caution: Higher injury rates reported in this area"
+
+---
+
+### 14.13 Device/App Version as Engagement Proxy
+
+**Data fields:** `biscuit_activities.device_type`, `app_version`, `pitpat_devices.*`
+
+Users on old app versions or with old devices behave differently:
+
+| Signal | Inference | Action |
+|--------|-----------|--------|
+| Latest app version always | Tech-savvy, engaged | Early adopter for new features |
+| App version 2+ behind | Less engaged or older demographic | Simpler UX, phone support |
+| Device registered >2 years | Long-term customer | Loyalty recognition |
+| Multiple devices registered | Multi-dog household or replacement | Upsell opportunity |
+
+**Concrete implementation:**
+- Track `days_since_app_update` as engagement metric
+- Correlate with policy renewal rates
+- Test: Do users who update apps file claims faster (engaged) or slower (don't know how)?
+
+---
+
+### 14.14 Points Multiplier Exploitation
+
+**Data field:** `biscuit_activities.points_multiplier`
+
+The points_multiplier field (observed: 1.50) indicates bonus periods. But who uses them?
+
+**Behavioral segments:**
+
+| Behavior | User Type | Value |
+|----------|-----------|-------|
+| Only walks during multiplier periods | Gaming the system | Low authentic engagement |
+| Walks regardless of multiplier | Intrinsically motivated | High authentic engagement |
+| Increases activity during multiplier | Responsive to incentives | Gamification candidate |
+| Never logs during multiplier | Unaware of feature | Education opportunity |
+
+**Concrete implementation:**
+1. Calculate `multiplier_sensitivity` = (activity during bonus / activity outside bonus)
+2. High sensitivity: push gamification features
+3. Low sensitivity: different engagement approach
+4. Correlate: Does multiplier-sensitivity correlate with health outcomes?
+
+---
+
+### 14.15 Prescription Adherence Tracking
+
+**Data fields:** `joii_prescriptions.instructions`, `dosage`, `quantity`, `biscuit_health_records.*`
+
+Prescriptions have instructions like "Administer 0.5ml once daily with food" for "27 days supply".
+
+**The gap:** We don't know if owners actually give the medication. But we can infer:
+
+| Signal | Inference |
+|--------|-----------|
+| Prescription issued → no health record logged in Biscuit | Non-compliant or doesn't use Biscuit |
+| Prescription issued → consultation 2 weeks later for same symptom | Prescription didn't work or wasn't followed |
+| Repeat prescription requested on schedule | Compliant |
+| No repeat requested when repeats_allowed > 0 | Non-compliant or resolved |
+
+**Concrete implementation:**
+1. Match `joii_prescriptions.pet_id` to `biscuit_health_records.pet_id`
+2. Look for health records within prescription period
+3. Build `inferred_adherence_score`
+4. Test: Does adherence correlate with resolution vs. claim?
+
+---
+
+### 14.16 Referral Urgency Accuracy
+
+**Data fields:** `joii_consultations.referral_recommended`, `referral_urgency`, `waggel_claims.incident_date`, `treatment_date`
+
+9.4% of consultations result in referral. But is the urgency appropriate?
+
+**Validation matrix:**
+
+| Referral Urgency | Time to Claim | Assessment |
+|------------------|---------------|------------|
+| Urgent (same-day) | Claim within 48h | Appropriate |
+| Urgent | Claim after 7+ days | Possibly over-escalated |
+| Routine | Claim within 48h | Under-escalated (missed) |
+| Routine | Claim after 7+ days | Appropriate |
+| No referral | Claim within 7 days | **Missed case** - review |
+
+**Concrete implementation:**
+1. Join consultations → claims on pet_id and date proximity
+2. Calculate `referral_accuracy_score` for each urgency level
+3. Feed back to vet training and AI triage calibration
+4. Business case: Better referrals = right care at right time = lower total cost
+
+---
+
+## Part 15: Second-Order Effects and Feedback Loops
+
+These emerge from combining the field-level insights above.
+
+### 15.1 The Engagement-Health Spiral
+
+```
+High app engagement → More data → Better predictions → Earlier interventions
+→ Better outcomes → Higher satisfaction → Higher engagement → ...
+```
+
+**Measurable:** Track users through this spiral. Quantify the ROI of moving a user from "low engagement" to "high engagement" in terms of:
+- Claims prevented
+- Premium retained
+- Lifetime value increase
+
+### 15.2 The Data Quality Flywheel
+
+```
+More cross-company users → Better benchmarks → More accurate breed timelines
+→ More valuable to users → More sign-ups → More cross-company users → ...
+```
+
+**Current state:** ~666 users in all systems. Target: 10x this for statistically significant breed benchmarks.
+
+### 15.3 The Prevention Economics Model
+
+Every field correlation above can be converted to £ value:
+
+| Intervention | Cost | Prevented Claims | ROI |
+|--------------|------|------------------|-----|
+| Low-confidence triage follow-up | £0.10 (automated) | ? | ? |
+| Activity-drop health alert | £0.50 (notification) | ? | ? |
+| Weather-commitment premium discount | £5/month | ? | ? |
+
+**Concrete implementation:** Build attribution model tracking intervention → outcome → £ value
+
+---
+
+## Part 16: Implementation Queries
+
+These are actual SQL/API queries that could be run to validate the ideas above.
+
+### Query 1: Goal Achievement → Claim Correlation
+```sql
+-- Find dogs whose goal achievement dropped before a claim
+SELECT
+  p.dog_id,
+  AVG(d.goal_percentage) as avg_goal_pct_30d_before,
+  c.condition_category,
+  c.settlement_amount
+FROM pitpat_daily_summaries d
+JOIN pitpat_dogs p ON d.dog_id = p.dog_id
+JOIN waggel_claims c ON c.pet_id = p.dog_id  -- requires ID mapping
+WHERE d.date BETWEEN c.incident_date - INTERVAL '30 days' AND c.incident_date
+GROUP BY p.dog_id, c.condition_category, c.settlement_amount
+HAVING AVG(d.goal_percentage) < 80
+```
+
+### Query 2: Symptom → Claim Pathway
+```sql
+-- Track which triage symptoms lead to claims
+SELECT
+  t.primary_symptom,
+  COUNT(DISTINCT t.triage_id) as triage_count,
+  COUNT(DISTINCT c.claim_id) as claim_count,
+  AVG(c.settlement_amount) as avg_claim_amount
+FROM joii_ai_triage_sessions t
+LEFT JOIN waggel_claims c
+  ON t.pet_id = c.pet_id
+  AND c.incident_date BETWEEN t.session_start AND t.session_start + INTERVAL '90 days'
+GROUP BY t.primary_symptom
+ORDER BY claim_count DESC
+```
+
+### Query 3: Activity vs Risk Tier Validation
+```sql
+-- Do high-activity dogs in "high risk" tier actually claim less?
+SELECT
+  r.risk_tier,
+  CASE WHEN AVG(d.goal_percentage) > 100 THEN 'exceeds_goal' ELSE 'below_goal' END as activity_level,
+  COUNT(DISTINCT c.claim_id) as claims,
+  AVG(c.settlement_amount) as avg_claim
+FROM waggel_risk_assessments r
+JOIN pitpat_dogs p ON r.pet_id = p.dog_id  -- requires ID mapping
+JOIN pitpat_daily_summaries d ON p.dog_id = d.dog_id
+LEFT JOIN waggel_claims c ON r.pet_id = c.pet_id
+GROUP BY r.risk_tier, activity_level
+```
+
+---
+
+*Addendum generated: January 2026*
+*Based on field-level analysis of actual data structures and patterns*
