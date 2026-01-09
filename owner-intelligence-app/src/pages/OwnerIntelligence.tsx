@@ -1,357 +1,131 @@
 import { useState, useEffect } from 'react';
 import {
-  Users,
-  Clock,
-  MapPin,
+  Brain,
+  Activity,
   TrendingUp,
   AlertTriangle,
-  Heart,
-  DollarSign,
-  Activity,
-  Brain,
-  Moon,
-  Sun,
-  Shield,
-  Gamepad2,
-  PieChart,
+  Users,
   BarChart3,
-  Dog,
-  Cat,
+  GitBranch,
+  Target,
+  Zap,
+  Shield,
+  Clock,
+  ChevronRight,
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import {
+  fetchCrossCompanyData,
+  extractCorrelationPairs,
+  extractComparisonGroups,
+  buildContingencyTable,
+  buildFeatureVector,
+  calculateAnxietyScore,
+  calculateRiskTolerance,
+  calculateActivityCompliance,
+  MatchedOwner,
+} from '../lib/crossCompanyData';
+import {
+  spearmanCorrelation,
+  pearsonCorrelation,
+  cohensD,
+  oddsRatio,
+  kMeans,
+  tTest,
+  compositeRiskScore,
+  normalizeZScore,
+  CorrelationResult,
+  EffectSizeResult,
+  OddsRatioResult,
+  ClusterResult,
+} from '../lib/statistics';
 import './OwnerIntelligence.css';
 
-interface PopulationStats {
-  totalUsers: number;
-  totalPets: number;
-  dogCount: number;
-  catCount: number;
-  multiPetHouseholds: number;
-  avgClaimsPerUser: number;
+// ============================================
+// TYPES
+// ============================================
+
+interface AnalysisResults {
+  dataStats: {
+    totalOwners: number;
+    matchedOwners: number;
+    pitpatUsers: number;
+    waggelUsers: number;
+    joiiUsers: number;
+    biscuitUsers: number;
+  };
+  correlations: {
+    activityVsClaims: CorrelationResult;
+    anxietyVsExcess: CorrelationResult;
+    engagementVsClaims: CorrelationResult;
+  };
+  effectSizes: {
+    activityOnClaims: EffectSizeResult;
+    anxietyOnClaims: EffectSizeResult;
+  };
+  oddsRatios: {
+    activityDropPredictsClaim: OddsRatioResult;
+    highAnxietyPredictsLowExcess: OddsRatioResult;
+  };
+  clustering: {
+    result: ClusterResult;
+    segmentProfiles: SegmentProfile[];
+  };
+  riskScoreValidation: {
+    withClaimsScores: number[];
+    withoutClaimsScores: number[];
+    effectSize: EffectSizeResult;
+  };
 }
 
-interface AnxietyProfile {
-  highlyAnxious: number;
-  cautious: number;
-  balanced: number;
-  relaxed: number;
-  lateNightTriagers: number;
+interface SegmentProfile {
+  id: number;
+  size: number;
+  name: string;
+  avgActivity: number;
+  avgAnxiety: number;
+  avgRiskTolerance: number;
+  avgClaims: number;
 }
 
-interface FinancialProfile {
-  riskAverse: number;
-  premiumSeekers: number;
-  valueConscious: number;
-  riskTakers: number;
-}
-
-interface GeographicData {
-  london: number;
-  nonLondon: number;
-  topPostcodes: Array<{ area: string; count: number }>;
-}
-
-interface EngagementData {
-  active30d: number;
-  dormant: number;
-  churned: number;
-  marketingConsent: number;
-  total: number;
-}
-
-interface TriageTimingData {
-  hourDistribution: Record<number, number>;
-  lateNightPercent: number;
-  weekendPercent: number;
-}
-
-interface ClaimBehavior {
-  sameDayPercent: number;
-  nextDayPercent: number;
-  weekPercent: number;
-  overWeekPercent: number;
-}
+// ============================================
+// MAIN COMPONENT
+// ============================================
 
 export function OwnerIntelligence() {
   const [loading, setLoading] = useState(true);
-  const [populationStats, setPopulationStats] = useState<PopulationStats | null>(null);
-  const [anxietyProfile, setAnxietyProfile] = useState<AnxietyProfile | null>(null);
-  const [financialProfile, setFinancialProfile] = useState<FinancialProfile | null>(null);
-  const [geographicData, setGeographicData] = useState<GeographicData | null>(null);
-  const [engagementData, setEngagementData] = useState<EngagementData | null>(null);
-  const [triageTiming, setTriageTiming] = useState<TriageTimingData | null>(null);
-  const [claimBehavior, setClaimBehavior] = useState<ClaimBehavior | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [owners, setOwners] = useState<MatchedOwner[]>([]);
+  const [results, setResults] = useState<AnalysisResults | null>(null);
 
   useEffect(() => {
-    async function fetchAllData() {
+    async function runAnalysis() {
       setLoading(true);
+      setError(null);
+
       try {
-        await Promise.all([
-          fetchPopulationStats(),
-          fetchAnxietyProfile(),
-          fetchFinancialProfile(),
-          fetchGeographicData(),
-          fetchEngagementData(),
-          fetchTriageTiming(),
-          fetchClaimBehavior(),
-        ]);
+        // Fetch cross-company matched data
+        const matchedOwners = await fetchCrossCompanyData();
+        setOwners(matchedOwners);
+
+        if (matchedOwners.length < 10) {
+          setError('Insufficient matched data for analysis. Need at least 10 matched owners.');
+          setLoading(false);
+          return;
+        }
+
+        // Run all analyses
+        const analysisResults = performAnalyses(matchedOwners);
+        setResults(analysisResults);
       } catch (err) {
-        console.error('Error fetching data:', err);
+        console.error('Analysis error:', err);
+        setError(err instanceof Error ? err.message : 'Unknown error');
       } finally {
         setLoading(false);
       }
     }
 
-    fetchAllData();
+    runAnalysis();
   }, []);
-
-  async function fetchPopulationStats() {
-    const [customersRes, petsRes, claimsRes] = await Promise.all([
-      supabase.from('waggel_customers').select('customer_id', { count: 'exact', head: true }),
-      supabase.from('waggel_pets').select('pet_id, species', { count: 'exact' }),
-      supabase.from('waggel_claims').select('customer_id'),
-    ]);
-
-    const pets = petsRes.data || [];
-    const dogCount = pets.filter(p => p.species === 'dog').length;
-    const catCount = pets.filter(p => p.species === 'cat').length;
-
-    // Count multi-pet households
-    const customerPetCounts = new Map<string, number>();
-    const { data: petsByCustomer } = await supabase.from('waggel_pets').select('customer_id');
-    petsByCustomer?.forEach(p => {
-      customerPetCounts.set(p.customer_id, (customerPetCounts.get(p.customer_id) || 0) + 1);
-    });
-    const multiPetHouseholds = Array.from(customerPetCounts.values()).filter(c => c > 1).length;
-
-    // Calculate avg claims per user
-    const claimsByCustomer = new Map<string, number>();
-    claimsRes.data?.forEach(c => {
-      claimsByCustomer.set(c.customer_id, (claimsByCustomer.get(c.customer_id) || 0) + 1);
-    });
-    const avgClaims = claimsByCustomer.size > 0
-      ? Array.from(claimsByCustomer.values()).reduce((a, b) => a + b, 0) / claimsByCustomer.size
-      : 0;
-
-    setPopulationStats({
-      totalUsers: customersRes.count || 0,
-      totalPets: petsRes.count || 0,
-      dogCount,
-      catCount,
-      multiPetHouseholds,
-      avgClaimsPerUser: avgClaims,
-    });
-  }
-
-  async function fetchAnxietyProfile() {
-    const { data: triages } = await supabase
-      .from('joii_ai_triage_sessions')
-      .select('user_id, session_start, user_action, urgency_level')
-      .limit(2000);
-
-    if (!triages) return;
-
-    const userTriages = new Map<string, { total: number; booked: number; lateNight: number }>();
-
-    triages.forEach(t => {
-      const user = userTriages.get(t.user_id) || { total: 0, booked: 0, lateNight: 0 };
-      user.total++;
-      if (t.user_action === 'book_consultation') user.booked++;
-
-      try {
-        const hour = new Date(t.session_start).getHours();
-        if (hour >= 22 || hour < 6) {
-          user.lateNight++;
-        }
-      } catch { /* ignore */ }
-
-      userTriages.set(t.user_id, user);
-    });
-
-    let highlyAnxious = 0, cautious = 0, balanced = 0, relaxed = 0;
-    let lateNightTriagers = 0;
-
-    userTriages.forEach(stats => {
-      if (stats.total < 2) return;
-      const bookingRate = stats.booked / stats.total;
-      const lateNightRate = stats.lateNight / stats.total;
-
-      if (stats.lateNight > 0) lateNightTriagers++;
-
-      if (lateNightRate > 0.3 || bookingRate > 0.8) highlyAnxious++;
-      else if (bookingRate > 0.6) cautious++;
-      else if (bookingRate > 0.3) balanced++;
-      else relaxed++;
-    });
-
-    setAnxietyProfile({
-      highlyAnxious,
-      cautious,
-      balanced,
-      relaxed,
-      lateNightTriagers,
-    });
-  }
-
-  async function fetchFinancialProfile() {
-    const { data: policies } = await supabase
-      .from('waggel_policies')
-      .select('customer_id, monthly_premium, excess_amount, annual_limit')
-      .limit(1000);
-
-    if (!policies) return;
-
-    const customerPolicies = new Map<string, { premiums: number[]; excesses: number[]; limits: number[] }>();
-    policies.forEach(p => {
-      const existing = customerPolicies.get(p.customer_id) || { premiums: [], excesses: [], limits: [] };
-      existing.premiums.push(parseFloat(p.monthly_premium) || 0);
-      existing.excesses.push(parseFloat(p.excess_amount) || 0);
-      existing.limits.push(parseFloat(p.annual_limit) || 0);
-      customerPolicies.set(p.customer_id, existing);
-    });
-
-    let riskAverse = 0, premiumSeekers = 0, valueConscious = 0, riskTakers = 0;
-
-    customerPolicies.forEach(stats => {
-      const avgPremium = stats.premiums.reduce((a, b) => a + b, 0) / stats.premiums.length;
-      const avgExcess = stats.excesses.reduce((a, b) => a + b, 0) / stats.excesses.length;
-      const avgLimit = stats.limits.reduce((a, b) => a + b, 0) / stats.limits.length;
-
-      if (avgPremium > 50 && avgLimit > 10000) premiumSeekers++;
-      else if (avgPremium < 30 && avgExcess > 300) valueConscious++;
-      else if (avgExcess > 400) riskTakers++;
-      else if (avgExcess < 150) riskAverse++;
-    });
-
-    setFinancialProfile({ riskAverse, premiumSeekers, valueConscious, riskTakers });
-  }
-
-  async function fetchGeographicData() {
-    const { data: customers } = await supabase
-      .from('waggel_customers')
-      .select('postcode')
-      .limit(2000);
-
-    if (!customers) return;
-
-    const londonPrefixes = ['E', 'EC', 'N', 'NW', 'SE', 'SW', 'W', 'WC'];
-    const postcodeCounts = new Map<string, number>();
-    let london = 0, nonLondon = 0;
-
-    customers.forEach(c => {
-      const pc = c.postcode || '';
-      const area = pc.split(' ')[0] || pc.slice(0, 4);
-      const prefix = area.replace(/[0-9]/g, '');
-
-      postcodeCounts.set(prefix, (postcodeCounts.get(prefix) || 0) + 1);
-
-      if (londonPrefixes.includes(prefix)) london++;
-      else nonLondon++;
-    });
-
-    const topPostcodes = Array.from(postcodeCounts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .map(([area, count]) => ({ area, count }));
-
-    setGeographicData({ london, nonLondon, topPostcodes });
-  }
-
-  async function fetchEngagementData() {
-    const { data: users } = await supabase
-      .from('pitpat_users')
-      .select('user_id, marketing_consent, last_login_date, registration_date')
-      .limit(1000);
-
-    if (!users) return;
-
-    const now = new Date();
-    let active30d = 0, dormant = 0, churned = 0, marketingConsent = 0;
-
-    users.forEach(u => {
-      if (u.marketing_consent) marketingConsent++;
-
-      try {
-        const lastLogin = new Date(u.last_login_date);
-        const daysSince = (now.getTime() - lastLogin.getTime()) / (1000 * 60 * 60 * 24);
-
-        if (daysSince <= 30) active30d++;
-        else if (daysSince <= 90) dormant++;
-        else churned++;
-      } catch { /* ignore */ }
-    });
-
-    setEngagementData({
-      active30d,
-      dormant,
-      churned,
-      marketingConsent,
-      total: users.length,
-    });
-  }
-
-  async function fetchTriageTiming() {
-    const { data: triages } = await supabase
-      .from('joii_ai_triage_sessions')
-      .select('session_start')
-      .limit(2000);
-
-    if (!triages) return;
-
-    const hourDistribution: Record<number, number> = {};
-    let lateNight = 0, weekend = 0;
-
-    triages.forEach(t => {
-      try {
-        const dt = new Date(t.session_start);
-        const hour = dt.getHours();
-        hourDistribution[hour] = (hourDistribution[hour] || 0) + 1;
-
-        if (hour >= 22 || hour < 6) lateNight++;
-        if (dt.getDay() === 0 || dt.getDay() === 6) weekend++;
-      } catch { /* ignore */ }
-    });
-
-    setTriageTiming({
-      hourDistribution,
-      lateNightPercent: (lateNight / triages.length) * 100,
-      weekendPercent: (weekend / triages.length) * 100,
-    });
-  }
-
-  async function fetchClaimBehavior() {
-    const { data: claims } = await supabase
-      .from('waggel_claims')
-      .select('submission_date, incident_date')
-      .limit(1000);
-
-    if (!claims) return;
-
-    let sameDay = 0, nextDay = 0, week = 0, overWeek = 0;
-
-    claims.forEach(c => {
-      try {
-        const incident = new Date(c.incident_date);
-        const submission = new Date(c.submission_date);
-        const days = Math.floor((submission.getTime() - incident.getTime()) / (1000 * 60 * 60 * 24));
-
-        if (days === 0) sameDay++;
-        else if (days === 1) nextDay++;
-        else if (days <= 7) week++;
-        else overWeek++;
-      } catch { /* ignore */ }
-    });
-
-    const total = claims.length;
-    setClaimBehavior({
-      sameDayPercent: (sameDay / total) * 100,
-      nextDayPercent: (nextDay / total) * 100,
-      weekPercent: (week / total) * 100,
-      overWeekPercent: (overWeek / total) * 100,
-    });
-  }
-
-  const formatPercent = (value: number) => `${value.toFixed(0)}%`;
 
   return (
     <div className="owner-intelligence">
@@ -362,8 +136,8 @@ export function OwnerIntelligence() {
               <Brain size={24} />
             </div>
             <div>
-              <h1>Owner Intelligence Dashboard</h1>
-              <p>Population-level insights from cross-company pet data</p>
+              <h1>Cross-Company Intelligence</h1>
+              <p>Statistical analysis of correlated pet owner data</p>
             </div>
           </div>
         </div>
@@ -373,265 +147,713 @@ export function OwnerIntelligence() {
         {loading ? (
           <div className="loading-state">
             <div className="spinner" />
-            <p>Analyzing population data...</p>
+            <p>Matching owners across companies and running statistical analysis...</p>
           </div>
-        ) : (
+        ) : error ? (
+          <div className="error-state">
+            <AlertTriangle size={48} />
+            <p>{error}</p>
+          </div>
+        ) : results ? (
           <>
-            {/* Population Overview */}
-            {populationStats && (
-              <section className="stats-section">
-                <h2><Users size={20} /> Population Overview</h2>
-                <div className="stats-grid">
-                  <div className="stat-card">
-                    <div className="stat-value">{populationStats.totalUsers.toLocaleString()}</div>
-                    <div className="stat-label">Total Owners</div>
-                  </div>
-                  <div className="stat-card">
-                    <div className="stat-value">{populationStats.totalPets.toLocaleString()}</div>
-                    <div className="stat-label">Total Pets</div>
-                  </div>
-                  <div className="stat-card">
-                    <div className="stat-icon"><Dog size={20} /></div>
-                    <div className="stat-value">{populationStats.dogCount.toLocaleString()}</div>
-                    <div className="stat-label">Dogs</div>
-                  </div>
-                  <div className="stat-card">
-                    <div className="stat-icon"><Cat size={20} /></div>
-                    <div className="stat-value">{populationStats.catCount.toLocaleString()}</div>
-                    <div className="stat-label">Cats</div>
-                  </div>
-                  <div className="stat-card">
-                    <div className="stat-value">{populationStats.multiPetHouseholds.toLocaleString()}</div>
-                    <div className="stat-label">Multi-Pet Households</div>
-                  </div>
-                  <div className="stat-card">
-                    <div className="stat-value">{populationStats.avgClaimsPerUser.toFixed(1)}</div>
-                    <div className="stat-label">Avg Claims/Owner</div>
-                  </div>
-                </div>
-              </section>
-            )}
+            {/* Data Overview */}
+            <DataOverviewSection stats={results.dataStats} />
 
-            {/* Anxiety Profiles */}
-            {anxietyProfile && (
-              <section className="profile-section">
-                <h2><Heart size={20} /> Anxiety & Health Vigilance</h2>
-                <p className="section-desc">Inferred from triage booking patterns and timing</p>
-                <div className="profile-grid">
-                  <div className="profile-card anxiety high">
-                    <AlertTriangle size={24} />
-                    <div className="profile-value">{anxietyProfile.highlyAnxious}</div>
-                    <div className="profile-label">Highly Anxious</div>
-                    <div className="profile-desc">Late-night triages, high booking rate</div>
-                  </div>
-                  <div className="profile-card anxiety medium">
-                    <Shield size={24} />
-                    <div className="profile-value">{anxietyProfile.cautious}</div>
-                    <div className="profile-label">Cautious</div>
-                    <div className="profile-desc">Above-average booking rate</div>
-                  </div>
-                  <div className="profile-card anxiety low">
-                    <Activity size={24} />
-                    <div className="profile-value">{anxietyProfile.relaxed}</div>
-                    <div className="profile-label">Relaxed</div>
-                    <div className="profile-desc">Self-care approach preferred</div>
-                  </div>
-                </div>
-                <div className="highlight-stat">
-                  <Moon size={20} />
-                  <span><strong>{anxietyProfile.lateNightTriagers}</strong> owners have done late-night triages (10pm-6am)</span>
-                </div>
-              </section>
-            )}
+            {/* Correlation Analysis */}
+            <CorrelationSection correlations={results.correlations} />
 
-            {/* Financial Profiles */}
-            {financialProfile && (
-              <section className="profile-section">
-                <h2><DollarSign size={20} /> Financial Personality</h2>
-                <p className="section-desc">Derived from policy choices (premium, excess, coverage)</p>
-                <div className="profile-grid">
-                  <div className="profile-card financial averse">
-                    <Shield size={24} />
-                    <div className="profile-value">{financialProfile.riskAverse}</div>
-                    <div className="profile-label">Risk-Averse</div>
-                    <div className="profile-desc">Low excess, comprehensive cover</div>
-                  </div>
-                  <div className="profile-card financial premium">
-                    <TrendingUp size={24} />
-                    <div className="profile-value">{financialProfile.premiumSeekers}</div>
-                    <div className="profile-label">Premium Seekers</div>
-                    <div className="profile-desc">High premium, maximum benefits</div>
-                  </div>
-                  <div className="profile-card financial value">
-                    <PieChart size={24} />
-                    <div className="profile-value">{financialProfile.valueConscious}</div>
-                    <div className="profile-label">Value-Conscious</div>
-                    <div className="profile-desc">Lower premium, higher excess</div>
-                  </div>
-                  <div className="profile-card financial risk">
-                    <Gamepad2 size={24} />
-                    <div className="profile-value">{financialProfile.riskTakers}</div>
-                    <div className="profile-label">Risk-Takers</div>
-                    <div className="profile-desc">High excess, minimal cover</div>
-                  </div>
-                </div>
-              </section>
-            )}
+            {/* Effect Size Comparisons */}
+            <EffectSizeSection effectSizes={results.effectSizes} />
 
-            {/* Geographic Distribution */}
-            {geographicData && (
-              <section className="geo-section">
-                <h2><MapPin size={20} /> Geographic Distribution</h2>
-                <div className="geo-summary">
-                  <div className="geo-split">
-                    <div className="geo-item london">
-                      <div className="geo-value">{geographicData.london}</div>
-                      <div className="geo-label">London ({formatPercent((geographicData.london / (geographicData.london + geographicData.nonLondon)) * 100)})</div>
-                    </div>
-                    <div className="geo-item nonlondon">
-                      <div className="geo-value">{geographicData.nonLondon}</div>
-                      <div className="geo-label">Non-London ({formatPercent((geographicData.nonLondon / (geographicData.london + geographicData.nonLondon)) * 100)})</div>
-                    </div>
-                  </div>
-                </div>
-                <div className="postcode-list">
-                  <h3>Top Postcode Areas</h3>
-                  <div className="postcode-bars">
-                    {geographicData.topPostcodes.map((pc, i) => (
-                      <div key={i} className="postcode-bar">
-                        <span className="pc-area">{pc.area}</span>
-                        <div className="pc-track">
-                          <div
-                            className="pc-fill"
-                            style={{ width: `${(pc.count / geographicData.topPostcodes[0].count) * 100}%` }}
-                          />
-                        </div>
-                        <span className="pc-count">{pc.count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </section>
-            )}
+            {/* Odds Ratios */}
+            <OddsRatioSection oddsRatios={results.oddsRatios} />
 
-            {/* When Do Owners Worry? */}
-            {triageTiming && (
-              <section className="timing-section">
-                <h2><Clock size={20} /> When Do Owners Worry?</h2>
-                <div className="timing-highlights">
-                  <div className="timing-card">
-                    <Moon size={24} />
-                    <div className="timing-value">{formatPercent(triageTiming.lateNightPercent)}</div>
-                    <div className="timing-label">Late Night (10pm-6am)</div>
-                  </div>
-                  <div className="timing-card">
-                    <Sun size={24} />
-                    <div className="timing-value">{formatPercent(triageTiming.weekendPercent)}</div>
-                    <div className="timing-label">Weekend Triages</div>
-                  </div>
-                </div>
-                <div className="hour-chart">
-                  <h3>Triage Sessions by Hour</h3>
-                  <div className="hour-bars">
-                    {Array.from({ length: 24 }, (_, hour) => {
-                      const count = triageTiming.hourDistribution[hour] || 0;
-                      const maxCount = Math.max(...Object.values(triageTiming.hourDistribution));
-                      const height = maxCount > 0 ? (count / maxCount) * 100 : 0;
-                      const isNight = hour >= 22 || hour < 6;
-                      return (
-                        <div key={hour} className={`hour-bar ${isNight ? 'night' : ''}`}>
-                          <div className="bar-fill" style={{ height: `${height}%` }} />
-                          <span className="hour-label">{hour}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </section>
-            )}
+            {/* Owner Segments */}
+            <ClusteringSection
+              clustering={results.clustering}
+              totalOwners={results.dataStats.matchedOwners}
+            />
 
-            {/* Claim Submission Behavior */}
-            {claimBehavior && (
-              <section className="claim-section">
-                <h2><BarChart3 size={20} /> Claim Submission Behavior</h2>
-                <p className="section-desc">How long do owners wait to file claims?</p>
-                <div className="claim-timeline">
-                  <div className="claim-bar">
-                    <div className="claim-label">Same Day</div>
-                    <div className="claim-track">
-                      <div className="claim-fill" style={{ width: `${claimBehavior.sameDayPercent}%` }} />
-                    </div>
-                    <div className="claim-percent">{formatPercent(claimBehavior.sameDayPercent)}</div>
-                  </div>
-                  <div className="claim-bar">
-                    <div className="claim-label">Next Day</div>
-                    <div className="claim-track">
-                      <div className="claim-fill" style={{ width: `${claimBehavior.nextDayPercent}%` }} />
-                    </div>
-                    <div className="claim-percent">{formatPercent(claimBehavior.nextDayPercent)}</div>
-                  </div>
-                  <div className="claim-bar">
-                    <div className="claim-label">2-7 Days</div>
-                    <div className="claim-track">
-                      <div className="claim-fill" style={{ width: `${claimBehavior.weekPercent}%` }} />
-                    </div>
-                    <div className="claim-percent">{formatPercent(claimBehavior.weekPercent)}</div>
-                  </div>
-                  <div className="claim-bar highlight">
-                    <div className="claim-label">Over 7 Days</div>
-                    <div className="claim-track">
-                      <div className="claim-fill" style={{ width: `${claimBehavior.overWeekPercent}%` }} />
-                    </div>
-                    <div className="claim-percent">{formatPercent(claimBehavior.overWeekPercent)}</div>
-                  </div>
-                </div>
-                <div className="claim-insight">
-                  <AlertTriangle size={16} />
-                  <span>Majority of owners delay claims over 7 days - reminder systems would accelerate processing</span>
-                </div>
-              </section>
-            )}
+            {/* Risk Score Validation */}
+            <RiskScoreSection validation={results.riskScoreValidation} />
 
-            {/* Engagement Status */}
-            {engagementData && (
-              <section className="engagement-section">
-                <h2><Activity size={20} /> Engagement Status</h2>
-                <div className="engagement-grid">
-                  <div className="engagement-card active">
-                    <div className="eng-value">{engagementData.active30d}</div>
-                    <div className="eng-label">Active (30 days)</div>
-                    <div className="eng-percent">{formatPercent((engagementData.active30d / engagementData.total) * 100)}</div>
-                  </div>
-                  <div className="engagement-card dormant">
-                    <div className="eng-value">{engagementData.dormant}</div>
-                    <div className="eng-label">Dormant (30-90d)</div>
-                    <div className="eng-percent">{formatPercent((engagementData.dormant / engagementData.total) * 100)}</div>
-                  </div>
-                  <div className="engagement-card churned">
-                    <div className="eng-value">{engagementData.churned}</div>
-                    <div className="eng-label">Churned (90d+)</div>
-                    <div className="eng-percent">{formatPercent((engagementData.churned / engagementData.total) * 100)}</div>
-                  </div>
-                </div>
-                <div className="marketing-stat">
-                  <span>Marketing consent: <strong>{engagementData.marketingConsent}</strong> of {engagementData.total} ({formatPercent((engagementData.marketingConsent / engagementData.total) * 100)})</span>
-                </div>
-              </section>
-            )}
-
-            {/* Ethical Note */}
-            <section className="ethics-section">
-              <h2>Ethical Considerations</h2>
-              <p>
-                This dashboard demonstrates what can be inferred about pet owners from pet data.
-                Pet data serves as a proxy for human behavior, psychology, and circumstances.
-                Organizations should consider transparency, consent, and use limitations when
-                leveraging these insights.
-              </p>
-            </section>
+            {/* Methodology */}
+            <MethodologySection />
           </>
-        )}
+        ) : null}
       </div>
     </div>
+  );
+}
+
+// ============================================
+// ANALYSIS FUNCTIONS
+// ============================================
+
+function performAnalyses(owners: MatchedOwner[]): AnalysisResults {
+  // Data stats
+  const dataStats = {
+    totalOwners: owners.length,
+    matchedOwners: owners.length,
+    pitpatUsers: owners.filter(o => o.pitpat).length,
+    waggelUsers: owners.filter(o => o.waggel).length,
+    joiiUsers: owners.filter(o => o.joii).length,
+    biscuitUsers: owners.filter(o => o.biscuit).length,
+  };
+
+  // Extract correlation pairs
+  const pairs = extractCorrelationPairs(owners);
+
+  // Correlations
+  const correlations = {
+    activityVsClaims: spearmanCorrelation(pairs.activityVsClaims.activity, pairs.activityVsClaims.claims),
+    anxietyVsExcess: pearsonCorrelation(pairs.anxietyVsExcess.anxiety, pairs.anxietyVsExcess.excess),
+    engagementVsClaims: spearmanCorrelation(pairs.engagementVsClaims.engagement, pairs.engagementVsClaims.claims),
+  };
+
+  // Extract comparison groups
+  const groups = extractComparisonGroups(owners);
+
+  // Effect sizes
+  const effectSizes = {
+    activityOnClaims: cohensD(groups.highActivityClaims, groups.lowActivityClaims),
+    anxietyOnClaims: cohensD(groups.anxiousClaims, groups.relaxedClaims),
+  };
+
+  // Odds ratios
+  const activityDropTable = buildContingencyTable(
+    owners,
+    o => o.pitpat ? o.pitpat.avgActivityGoalPct < 50 : false,
+    o => o.waggel ? o.waggel.claimCount > 0 : false
+  );
+
+  const anxietyExcessTable = buildContingencyTable(
+    owners,
+    o => calculateAnxietyScore(o) > 0.5,
+    o => o.waggel ? o.waggel.avgExcess < 200 : false
+  );
+
+  const oddsRatios = {
+    activityDropPredictsClaim: oddsRatio(
+      activityDropTable.a, activityDropTable.b,
+      activityDropTable.c, activityDropTable.d
+    ),
+    highAnxietyPredictsLowExcess: oddsRatio(
+      anxietyExcessTable.a, anxietyExcessTable.b,
+      anxietyExcessTable.c, anxietyExcessTable.d
+    ),
+  };
+
+  // K-means clustering
+  const featureVectors = owners.map(o => buildFeatureVector(o));
+  // Normalize features
+  const normalizedFeatures = normalizeFeatures(featureVectors);
+  const clusterResult = kMeans(normalizedFeatures, 4);
+
+  // Build segment profiles
+  const segmentProfiles = buildSegmentProfiles(owners, clusterResult);
+
+  // Risk score validation
+  const ownersWithClaims = owners.filter(o => o.waggel && o.waggel.claimCount > 0);
+  const ownersWithoutClaims = owners.filter(o => o.waggel && o.waggel.claimCount === 0);
+
+  const withClaimsScores = ownersWithClaims.map(o => calculateCompositeRiskScore(o));
+  const withoutClaimsScores = ownersWithoutClaims.map(o => calculateCompositeRiskScore(o));
+
+  const riskScoreValidation = {
+    withClaimsScores,
+    withoutClaimsScores,
+    effectSize: cohensD(withClaimsScores, withoutClaimsScores),
+  };
+
+  return {
+    dataStats,
+    correlations,
+    effectSizes,
+    oddsRatios,
+    clustering: { result: clusterResult, segmentProfiles },
+    riskScoreValidation,
+  };
+}
+
+function normalizeFeatures(features: number[][]): number[][] {
+  if (features.length === 0) return [];
+  const dims = features[0].length;
+  const result: number[][] = features.map(() => []);
+
+  for (let d = 0; d < dims; d++) {
+    const column = features.map(f => f[d]);
+    const normalized = normalizeZScore(column);
+    for (let i = 0; i < features.length; i++) {
+      result[i][d] = normalized[i];
+    }
+  }
+
+  return result;
+}
+
+function buildSegmentProfiles(owners: MatchedOwner[], clustering: ClusterResult): SegmentProfile[] {
+  const k = clustering.centroids.length;
+  const profiles: SegmentProfile[] = [];
+
+  const segmentNames = [
+    'Anxious Premium',
+    'Relaxed Budget',
+    'Engaged Healthy',
+    'Disengaged Risk'
+  ];
+
+  for (let c = 0; c < k; c++) {
+    const segmentOwners = owners.filter((_, i) => clustering.assignments[i] === c);
+
+    const avgActivity = segmentOwners.reduce((sum, o) => sum + calculateActivityCompliance(o), 0) / (segmentOwners.length || 1);
+    const avgAnxiety = segmentOwners.reduce((sum, o) => sum + calculateAnxietyScore(o), 0) / (segmentOwners.length || 1);
+    const avgRiskTolerance = segmentOwners.reduce((sum, o) => sum + calculateRiskTolerance(o), 0) / (segmentOwners.length || 1);
+    const avgClaims = segmentOwners.reduce((sum, o) => sum + (o.waggel?.claimCount || 0), 0) / (segmentOwners.length || 1);
+
+    profiles.push({
+      id: c,
+      size: segmentOwners.length,
+      name: segmentNames[c] || `Segment ${c + 1}`,
+      avgActivity,
+      avgAnxiety,
+      avgRiskTolerance,
+      avgClaims,
+    });
+  }
+
+  // Sort by size descending
+  profiles.sort((a, b) => b.size - a.size);
+
+  return profiles;
+}
+
+function calculateCompositeRiskScore(owner: MatchedOwner): number {
+  const signals = [
+    { name: 'Activity Deficit', value: 1 - calculateActivityCompliance(owner), weight: 0.25 },
+    { name: 'Activity Volatility', value: Math.min((owner.pitpat?.activityVolatility || 0) / 30, 1), weight: 0.15 },
+    { name: 'Anxiety Index', value: calculateAnxietyScore(owner), weight: 0.20 },
+    { name: 'Late Night Rate', value: owner.joii?.lateNightTriageRate || 0, weight: 0.15 },
+    { name: 'Risk Tolerance', value: 1 - calculateRiskTolerance(owner), weight: 0.10 },
+    { name: 'Low Engagement', value: 1 - (owner.biscuit ? Math.min(owner.biscuit.activities.length / 30, 1) : 0.5), weight: 0.15 },
+  ];
+
+  return compositeRiskScore(signals).score;
+}
+
+// ============================================
+// UI COMPONENTS
+// ============================================
+
+function DataOverviewSection({ stats }: { stats: AnalysisResults['dataStats'] }) {
+  return (
+    <section className="stats-section">
+      <h2><Users size={20} /> Cross-Company Data Match</h2>
+      <p className="section-desc">Owners identified across multiple data sources</p>
+      <div className="stats-grid">
+        <div className="stat-card highlight">
+          <div className="stat-value">{stats.matchedOwners}</div>
+          <div className="stat-label">Matched Owners</div>
+          <div className="stat-sublabel">2+ data sources</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-value">{stats.pitpatUsers}</div>
+          <div className="stat-label">PitPat Users</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-value">{stats.waggelUsers}</div>
+          <div className="stat-label">Waggel Customers</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-value">{stats.joiiUsers}</div>
+          <div className="stat-label">Joii Users</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-value">{stats.biscuitUsers}</div>
+          <div className="stat-label">Biscuit Users</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function CorrelationSection({ correlations }: { correlations: AnalysisResults['correlations'] }) {
+  const formatCorrelation = (r: CorrelationResult) => ({
+    value: r.coefficient.toFixed(3),
+    pValue: r.pValue < 0.001 ? '< 0.001' : r.pValue.toFixed(3),
+    significant: r.pValue < 0.05,
+    interpretation: r.interpretation,
+    n: r.n,
+  });
+
+  const items = [
+    {
+      label: 'Activity Goal % → Claim Count',
+      source: 'PitPat × Waggel',
+      hypothesis: 'Higher activity = fewer claims',
+      ...formatCorrelation(correlations.activityVsClaims),
+      expectedSign: 'negative',
+    },
+    {
+      label: 'Anxiety Score → Excess Amount',
+      source: 'Joii × Waggel',
+      hypothesis: 'More anxious = lower excess (risk averse)',
+      ...formatCorrelation(correlations.anxietyVsExcess),
+      expectedSign: 'negative',
+    },
+    {
+      label: 'Engagement → Claim Count',
+      source: 'All Sources × Waggel',
+      hypothesis: 'Higher engagement = fewer claims',
+      ...formatCorrelation(correlations.engagementVsClaims),
+      expectedSign: 'negative',
+    },
+  ];
+
+  return (
+    <section className="correlation-section">
+      <h2><GitBranch size={20} /> Cross-Company Correlations</h2>
+      <p className="section-desc">Statistical relationships between variables from different companies</p>
+
+      <div className="correlation-grid">
+        {items.map((item, i) => (
+          <div key={i} className={`correlation-card ${item.significant ? 'significant' : 'not-significant'}`}>
+            <div className="corr-header">
+              <span className="corr-source">{item.source}</span>
+              {item.significant && <span className="sig-badge">p &lt; 0.05</span>}
+            </div>
+            <div className="corr-label">{item.label}</div>
+            <div className="corr-value">
+              r = <span className={parseFloat(item.value) < 0 ? 'negative' : 'positive'}>{item.value}</span>
+            </div>
+            <div className="corr-meta">
+              <span>p = {item.pValue}</span>
+              <span>n = {item.n}</span>
+            </div>
+            <div className="corr-interpretation">
+              {item.interpretation}
+              {item.significant && (
+                <span className="corr-hypothesis">
+                  <ChevronRight size={12} />
+                  {parseFloat(item.value) < 0 === (item.expectedSign === 'negative')
+                    ? 'Supports hypothesis'
+                    : 'Contradicts hypothesis'}
+                </span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="formula-note">
+        <strong>Method:</strong> Spearman rank correlation (ρ) for non-normal distributions.
+        Significance threshold: α = 0.05
+      </div>
+    </section>
+  );
+}
+
+function EffectSizeSection({ effectSizes }: { effectSizes: AnalysisResults['effectSizes'] }) {
+  const formatEffect = (e: EffectSizeResult) => ({
+    d: e.d.toFixed(3),
+    interpretation: e.interpretation,
+    group1Mean: e.group1Mean.toFixed(2),
+    group2Mean: e.group2Mean.toFixed(2),
+    direction: e.d < 0 ? 'lower' : 'higher',
+  });
+
+  const items = [
+    {
+      label: 'High Activity vs Low Activity',
+      metric: 'Claim Count',
+      groups: ['≥80% goal', '<50% goal'],
+      ...formatEffect(effectSizes.activityOnClaims),
+    },
+    {
+      label: 'Anxious vs Relaxed Owners',
+      metric: 'Claim Count',
+      groups: ['High anxiety', 'Low anxiety'],
+      ...formatEffect(effectSizes.anxietyOnClaims),
+    },
+  ];
+
+  return (
+    <section className="effect-section">
+      <h2><BarChart3 size={20} /> Effect Size Analysis</h2>
+      <p className="section-desc">Cohen's d measures practical significance of group differences</p>
+
+      <div className="effect-grid">
+        {items.map((item, i) => (
+          <div key={i} className="effect-card">
+            <div className="effect-label">{item.label}</div>
+            <div className="effect-metric">Comparing: {item.metric}</div>
+
+            <div className="effect-comparison">
+              <div className="effect-group">
+                <div className="group-label">{item.groups[0]}</div>
+                <div className="group-value">{item.group1Mean}</div>
+              </div>
+              <div className="effect-vs">vs</div>
+              <div className="effect-group">
+                <div className="group-label">{item.groups[1]}</div>
+                <div className="group-value">{item.group2Mean}</div>
+              </div>
+            </div>
+
+            <div className="effect-result">
+              <div className="effect-d">d = {item.d}</div>
+              <div className={`effect-interp ${item.interpretation}`}>
+                {item.interpretation} effect
+              </div>
+            </div>
+
+            <div className="effect-meaning">
+              {item.groups[0]} have {item.direction} claims by {Math.abs(parseFloat(item.d)).toFixed(1)} standard deviations
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="effect-scale">
+        <div className="scale-title">Cohen's d interpretation:</div>
+        <div className="scale-items">
+          <span className="scale-item negligible">|d| &lt; 0.2: Negligible</span>
+          <span className="scale-item small">0.2-0.5: Small</span>
+          <span className="scale-item medium">0.5-0.8: Medium</span>
+          <span className="scale-item large">&gt; 0.8: Large</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function OddsRatioSection({ oddsRatios }: { oddsRatios: AnalysisResults['oddsRatios'] }) {
+  const items = [
+    {
+      label: 'Low Activity Predicts Claims',
+      exposure: 'Activity <50% goal',
+      outcome: 'Has insurance claim',
+      source: 'PitPat → Waggel',
+      ...oddsRatios.activityDropPredictsClaim,
+    },
+    {
+      label: 'High Anxiety Predicts Low Excess',
+      exposure: 'Anxiety score >0.5',
+      outcome: 'Chose excess <£200',
+      source: 'Joii → Waggel',
+      ...oddsRatios.highAnxietyPredictsLowExcess,
+    },
+  ];
+
+  return (
+    <section className="odds-section">
+      <h2><Target size={20} /> Predictive Indicators (Odds Ratios)</h2>
+      <p className="section-desc">How much does one behavior predict another?</p>
+
+      <div className="odds-grid">
+        {items.map((item, i) => (
+          <div key={i} className={`odds-card ${item.pValue < 0.05 ? 'significant' : ''}`}>
+            <div className="odds-header">
+              <span className="odds-source">{item.source}</span>
+              {item.pValue < 0.05 && <span className="sig-badge">Significant</span>}
+            </div>
+
+            <div className="odds-label">{item.label}</div>
+
+            <div className="odds-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>{item.outcome}</th>
+                    <th>No {item.outcome.toLowerCase()}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>{item.exposure}</td>
+                    <td className="cell-a">{item.contingencyTable.a}</td>
+                    <td className="cell-b">{item.contingencyTable.b}</td>
+                  </tr>
+                  <tr>
+                    <td>Not {item.exposure.toLowerCase()}</td>
+                    <td className="cell-c">{item.contingencyTable.c}</td>
+                    <td className="cell-d">{item.contingencyTable.d}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="odds-result">
+              <div className="odds-or">OR = {item.oddsRatio.toFixed(2)}</div>
+              <div className="odds-ci">
+                95% CI: [{item.ci95Lower.toFixed(2)}, {item.ci95Upper.toFixed(2)}]
+              </div>
+            </div>
+
+            <div className="odds-interpretation">
+              {item.interpretation}
+            </div>
+
+            {item.oddsRatio > 1 && item.pValue < 0.05 && (
+              <div className="odds-insight">
+                <Zap size={14} />
+                {item.exposure} owners are <strong>{item.oddsRatio.toFixed(1)}x</strong> more likely to have {item.outcome.toLowerCase()}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="formula-note">
+        <strong>Formula:</strong> OR = (a × d) / (b × c). CI includes 1.0 = not significant.
+      </div>
+    </section>
+  );
+}
+
+function ClusteringSection({ clustering, totalOwners }: { clustering: AnalysisResults['clustering']; totalOwners: number }) {
+  const { segmentProfiles } = clustering;
+
+  const getSegmentColor = (idx: number) => {
+    const colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B'];
+    return colors[idx % colors.length];
+  };
+
+  return (
+    <section className="cluster-section">
+      <h2><Users size={20} /> Owner Segments (K-Means Clustering)</h2>
+      <p className="section-desc">Natural groupings based on cross-company behavioral features</p>
+
+      <div className="cluster-grid">
+        {segmentProfiles.map((segment, i) => (
+          <div
+            key={i}
+            className="cluster-card"
+            style={{ borderTopColor: getSegmentColor(i) }}
+          >
+            <div className="cluster-header" style={{ color: getSegmentColor(i) }}>
+              <span className="cluster-name">{segment.name}</span>
+              <span className="cluster-size">
+                {segment.size} ({((segment.size / totalOwners) * 100).toFixed(0)}%)
+              </span>
+            </div>
+
+            <div className="cluster-traits">
+              <div className="trait">
+                <Activity size={14} />
+                <span className="trait-label">Activity</span>
+                <div className="trait-bar">
+                  <div
+                    className="trait-fill"
+                    style={{ width: `${segment.avgActivity * 100}%`, backgroundColor: getSegmentColor(i) }}
+                  />
+                </div>
+                <span className="trait-value">{(segment.avgActivity * 100).toFixed(0)}%</span>
+              </div>
+
+              <div className="trait">
+                <AlertTriangle size={14} />
+                <span className="trait-label">Anxiety</span>
+                <div className="trait-bar">
+                  <div
+                    className="trait-fill"
+                    style={{ width: `${segment.avgAnxiety * 100}%`, backgroundColor: getSegmentColor(i) }}
+                  />
+                </div>
+                <span className="trait-value">{(segment.avgAnxiety * 100).toFixed(0)}%</span>
+              </div>
+
+              <div className="trait">
+                <Shield size={14} />
+                <span className="trait-label">Risk Tolerance</span>
+                <div className="trait-bar">
+                  <div
+                    className="trait-fill"
+                    style={{ width: `${segment.avgRiskTolerance * 100}%`, backgroundColor: getSegmentColor(i) }}
+                  />
+                </div>
+                <span className="trait-value">{(segment.avgRiskTolerance * 100).toFixed(0)}%</span>
+              </div>
+
+              <div className="trait">
+                <TrendingUp size={14} />
+                <span className="trait-label">Avg Claims</span>
+                <div className="trait-value highlight">{segment.avgClaims.toFixed(1)}</div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="formula-note">
+        <strong>Features used:</strong> Activity compliance, activity volatility, anxiety score,
+        late-night triage rate, risk tolerance, premium level, claim count, engagement, weather resilience.
+        All features z-score normalized before clustering.
+      </div>
+    </section>
+  );
+}
+
+function RiskScoreSection({ validation }: { validation: AnalysisResults['riskScoreValidation'] }) {
+  const { withClaimsScores, withoutClaimsScores, effectSize } = validation;
+
+  const avgWithClaims = withClaimsScores.length > 0
+    ? withClaimsScores.reduce((a, b) => a + b, 0) / withClaimsScores.length
+    : 0;
+  const avgWithoutClaims = withoutClaimsScores.length > 0
+    ? withoutClaimsScores.reduce((a, b) => a + b, 0) / withoutClaimsScores.length
+    : 0;
+
+  // Create histogram buckets
+  const createHistogram = (scores: number[], buckets = 10) => {
+    const histogram = new Array(buckets).fill(0);
+    scores.forEach(s => {
+      const bucket = Math.min(Math.floor(s / (100 / buckets)), buckets - 1);
+      histogram[bucket]++;
+    });
+    return histogram;
+  };
+
+  const withClaimsHist = createHistogram(withClaimsScores);
+  const withoutClaimsHist = createHistogram(withoutClaimsScores);
+  const maxCount = Math.max(...withClaimsHist, ...withoutClaimsHist, 1);
+
+  return (
+    <section className="risk-section">
+      <h2><Zap size={20} /> Multi-Signal Risk Score Validation</h2>
+      <p className="section-desc">Does combining signals from all sources predict claims?</p>
+
+      <div className="risk-comparison">
+        <div className="risk-group">
+          <div className="risk-group-label">Owners WITH Claims</div>
+          <div className="risk-avg">Avg Score: <strong>{avgWithClaims.toFixed(1)}</strong></div>
+          <div className="risk-count">n = {withClaimsScores.length}</div>
+        </div>
+
+        <div className="risk-effect">
+          <div className="effect-arrow">→</div>
+          <div className="effect-d">d = {effectSize.d.toFixed(2)}</div>
+          <div className={`effect-label ${effectSize.interpretation}`}>
+            {effectSize.interpretation} effect
+          </div>
+        </div>
+
+        <div className="risk-group">
+          <div className="risk-group-label">Owners WITHOUT Claims</div>
+          <div className="risk-avg">Avg Score: <strong>{avgWithoutClaims.toFixed(1)}</strong></div>
+          <div className="risk-count">n = {withoutClaimsScores.length}</div>
+        </div>
+      </div>
+
+      <div className="histogram-container">
+        <div className="histogram-title">Risk Score Distribution</div>
+        <div className="histogram-chart">
+          <div className="histogram-bars">
+            {withClaimsHist.map((count, i) => (
+              <div key={`with-${i}`} className="histogram-bar-group">
+                <div
+                  className="histogram-bar with-claims"
+                  style={{ height: `${(count / maxCount) * 100}%` }}
+                  title={`With claims: ${count}`}
+                />
+                <div
+                  className="histogram-bar without-claims"
+                  style={{ height: `${(withoutClaimsHist[i] / maxCount) * 100}%` }}
+                  title={`Without claims: ${withoutClaimsHist[i]}`}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="histogram-labels">
+            <span>0</span>
+            <span>50</span>
+            <span>100</span>
+          </div>
+        </div>
+        <div className="histogram-legend">
+          <span className="legend-item with-claims"><span className="legend-color"></span> With Claims</span>
+          <span className="legend-item without-claims"><span className="legend-color"></span> Without Claims</span>
+        </div>
+      </div>
+
+      <div className="risk-verdict">
+        {effectSize.d > 0.5 ? (
+          <div className="verdict positive">
+            <Zap size={20} />
+            <span>
+              <strong>Validated:</strong> The multi-signal risk score successfully differentiates
+              owners who file claims from those who don't (d = {effectSize.d.toFixed(2)}, {effectSize.interpretation} effect).
+            </span>
+          </div>
+        ) : effectSize.d > 0.2 ? (
+          <div className="verdict moderate">
+            <Clock size={20} />
+            <span>
+              <strong>Promising:</strong> The risk score shows a {effectSize.interpretation} effect
+              (d = {effectSize.d.toFixed(2)}). More data may strengthen this signal.
+            </span>
+          </div>
+        ) : (
+          <div className="verdict negative">
+            <AlertTriangle size={20} />
+            <span>
+              <strong>Not validated:</strong> The combined signals don't significantly differentiate
+              claim likelihood (d = {effectSize.d.toFixed(2)}).
+            </span>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function MethodologySection() {
+  return (
+    <section className="methodology-section">
+      <h2>Methodology & Formulas</h2>
+
+      <div className="method-grid">
+        <div className="method-card">
+          <h3>Correlation</h3>
+          <code>ρ = 1 - (6 × Σd²) / (n × (n² - 1))</code>
+          <p>Spearman rank correlation for non-normal data. Significance via t-distribution.</p>
+        </div>
+
+        <div className="method-card">
+          <h3>Effect Size</h3>
+          <code>d = (M₁ - M₂) / SD_pooled</code>
+          <p>Cohen's d measures standardized difference between groups.</p>
+        </div>
+
+        <div className="method-card">
+          <h3>Odds Ratio</h3>
+          <code>OR = (a × d) / (b × c)</code>
+          <p>From 2×2 contingency table. CI via Woolf's method.</p>
+        </div>
+
+        <div className="method-card">
+          <h3>K-Means</h3>
+          <code>min Σ ||x - μₖ||²</code>
+          <p>k-means++ initialization, z-score normalization, k=4 segments.</p>
+        </div>
+
+        <div className="method-card">
+          <h3>Risk Score</h3>
+          <code>Score = Σ(wᵢ × sᵢ) × 100</code>
+          <p>Weighted composite of 6 normalized signals (0-1 scale).</p>
+        </div>
+      </div>
+
+      <div className="ethics-note">
+        <h3>Ethical Considerations</h3>
+        <p>
+          This analysis demonstrates what cross-company data correlation reveals about individuals.
+          Pet data serves as a proxy for human behavior, psychology, and circumstances.
+          Organizations must consider: transparency about data usage, explicit consent for cross-company
+          correlation, limitations on inference usage, and individual access to their profiles.
+        </p>
+      </div>
+    </section>
   );
 }
