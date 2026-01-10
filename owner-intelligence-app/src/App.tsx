@@ -1,7 +1,7 @@
-import { OwnerIntelligence } from './pages/OwnerIntelligence'
+import { Companion } from './pages/Companion'
 
 function App() {
-  return <OwnerIntelligence />
+  return <Companion />
 }
 
 export default App

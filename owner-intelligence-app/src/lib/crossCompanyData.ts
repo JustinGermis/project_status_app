@@ -123,7 +123,7 @@ export async function fetchCrossCompanyData(): Promise<MatchedOwner[]> {
     waggelPolicies,
     waggelClaims,
     joiiTriages,
-    joiiConsultations,
+    _joiiConsultations,
     biscuitActivities
   ] = await Promise.all([
     supabase.from('pitpat_users').select('*').limit(1000),
@@ -139,9 +139,8 @@ export async function fetchCrossCompanyData(): Promise<MatchedOwner[]> {
   ]);
 
   // Build lookup maps
-  const pitpatUserMap = new Map<string, typeof pitpatUsers.data[0]>();
-  const waggelCustomerMap = new Map<string, typeof waggelCustomers.data[0]>();
-  const emailToOwner = new Map<string, MatchedOwner>();
+  const pitpatUserMap = new Map<string, NonNullable<typeof pitpatUsers.data>[0]>();
+  const waggelCustomerMap = new Map<string, NonNullable<typeof waggelCustomers.data>[0]>();
 
   // Index PitPat users by email
   pitpatUsers.data?.forEach(user => {

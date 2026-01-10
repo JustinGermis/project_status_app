@@ -1,0 +1,1216 @@
+/**
+ * Companion App Styles
+ * Clean, consumer-friendly design
+ */
+
+/* ============================================
+   BASE & LAYOUT
+   ============================================ */
+
+.companion-app {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #1e293b;
+}
+
+.companion-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  background: white;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.app-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.companion-nav {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem 1rem;
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.nav-item {
+  padding: 0.75rem 1.25rem;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 0.5rem;
+  transition: all 0.2s;
+}
+
+.nav-item:hover {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.nav-item.active {
+  background: #0f172a;
+  color: white;
+}
+
+.companion-main {
+  padding: 1.5rem;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* ============================================
+   PET SELECTOR
+   ============================================ */
+
+.pet-selector {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pet-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid #e2e8f0;
+  border-radius: 2rem;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.pet-chip:hover {
+  border-color: #94a3b8;
+}
+
+.pet-chip.selected {
+  border-color: #0f172a;
+  background: #0f172a;
+  color: white;
+}
+
+.pet-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.pet-chip.selected .pet-avatar {
+  background: white;
+  color: #0f172a;
+}
+
+.pet-name {
+  font-weight: 500;
+}
+
+.pet-alert {
+  width: 18px;
+  height: 18px;
+  background: #ef4444;
+  color: white;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============================================
+   LOADING & EMPTY STATES
+   ============================================ */
+
+.loading-state,
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  text-align: center;
+  padding: 2rem;
+}
+
+.loading-spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid #e2e8f0;
+  border-top-color: #0f172a;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ============================================
+   DAILY VIEW
+   ============================================ */
+
+.daily-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.score-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem;
+  background: white;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.score-ring {
+  width: 160px;
+  height: 160px;
+  position: relative;
+}
+
+.score-ring svg {
+  transform: rotate(-90deg);
+}
+
+.score-bg {
+  stroke: #e2e8f0;
+}
+
+.score-fill {
+  stroke: #10b981;
+  transition: stroke-dasharray 0.5s ease;
+}
+
+.score-ring[data-score] .score-fill {
+  stroke: #10b981;
+}
+
+.score-value {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.score-number {
+  font-size: 3rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1;
+}
+
+.score-trend {
+  font-size: 1.5rem;
+  margin-left: 0.25rem;
+  color: #10b981;
+}
+
+.pet-greeting {
+  margin: 1rem 0 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.todays-focus {
+  color: #64748b;
+  margin: 0;
+}
+
+/* Score Factors */
+.score-factors {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.score-factor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: white;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.factor-icon {
+  font-size: 1.25rem;
+}
+
+.factor-bar {
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.factor-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+.score-factor.good .factor-fill { background: #10b981; }
+.score-factor.ok .factor-fill { background: #f59e0b; }
+.score-factor.alert .factor-fill { background: #ef4444; }
+
+.factor-info {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.factor-label {
+  font-weight: 500;
+}
+
+.factor-status {
+  color: #64748b;
+}
+
+/* Actions */
+.actions-section {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.actions-section h3 {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.actions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.action-card {
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border-left: 4px solid;
+}
+
+.action-card.urgent {
+  background: #fef2f2;
+  border-color: #ef4444;
+}
+
+.action-card.important {
+  background: #fffbeb;
+  border-color: #f59e0b;
+}
+
+.action-card.suggested {
+  background: #f0fdf4;
+  border-color: #10b981;
+}
+
+.action-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.action-priority {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.action-priority.urgent { background: #ef4444; color: white; }
+.action-priority.important { background: #f59e0b; color: white; }
+.action-priority.suggested { background: #10b981; color: white; }
+
+.action-header h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.action-description {
+  margin: 0 0 0.75rem;
+  color: #475569;
+  font-size: 0.95rem;
+}
+
+.action-reason {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.action-source {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+/* Quick Stats */
+.quick-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1rem;
+  background: white;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+/* ============================================
+   PROFILE VIEW
+   ============================================ */
+
+.profile-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.pet-header {
+  display: flex;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background: white;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.pet-avatar-large {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.pet-info h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+}
+
+.pet-meta {
+  margin: 0 0 0.75rem;
+  color: #64748b;
+}
+
+.health-badge {
+  display: inline-block;
+  padding: 0.35rem 0.75rem;
+  border-radius: 1rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.health-badge.score-4,
+.health-badge.score-5 { background: #dcfce7; color: #166534; }
+.health-badge.score-3 { background: #fef3c7; color: #92400e; }
+.health-badge.score-0,
+.health-badge.score-1,
+.health-badge.score-2 { background: #fee2e2; color: #991b1b; }
+
+/* Data Sources */
+.data-sources {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.data-sources h3 {
+  margin: 0 0 1rem;
+}
+
+.source-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.data-source-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8f0;
+  position: relative;
+}
+
+.data-source-card.connected {
+  border-color: #10b981;
+}
+
+.source-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.source-header .source-name {
+  font-weight: 600;
+}
+
+.source-provider {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.source-summary {
+  font-size: 0.9rem;
+  color: #475569;
+}
+
+.connection-status {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  font-size: 0.5rem;
+}
+
+.connection-status.on { color: #10b981; }
+.connection-status.off { color: #cbd5e1; }
+
+/* Lineage */
+.lineage-section {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.lineage-section h3 {
+  margin: 0 0 1rem;
+}
+
+.lineage-card {
+  padding: 1rem;
+  background: #f8fafc;
+  border-radius: 0.75rem;
+}
+
+.lineage-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.source-type {
+  padding: 0.25rem 0.75rem;
+  background: #e2e8f0;
+  border-radius: 1rem;
+  font-size: 0.8rem;
+  text-transform: capitalize;
+}
+
+.source-name {
+  font-weight: 500;
+}
+
+.source-rating {
+  color: #f59e0b;
+  font-weight: 500;
+}
+
+.hereditary-risks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.risk-label {
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.risk-tag {
+  padding: 0.25rem 0.5rem;
+  background: #fef2f2;
+  color: #991b1b;
+  border-radius: 0.25rem;
+  font-size: 0.8rem;
+  text-transform: capitalize;
+}
+
+/* Health Timeline */
+.health-timeline {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.health-timeline h3 {
+  margin: 0 0 1rem;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.timeline-item {
+  display: grid;
+  grid-template-columns: 100px 1fr auto;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: #f8fafc;
+  border-radius: 0.5rem;
+  border-left: 3px solid #e2e8f0;
+}
+
+.timeline-item.mild { border-color: #10b981; }
+.timeline-item.moderate { border-color: #f59e0b; }
+.timeline-item.severe { border-color: #ef4444; }
+
+.timeline-date {
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.timeline-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.timeline-type {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.timeline-diagnosis {
+  font-weight: 500;
+}
+
+.activity-drop-badge {
+  font-size: 0.75rem;
+  color: #dc2626;
+  background: #fef2f2;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.25rem;
+  width: fit-content;
+}
+
+.timeline-cost {
+  font-weight: 600;
+  color: #475569;
+}
+
+.empty-timeline {
+  color: #64748b;
+  text-align: center;
+  padding: 1rem;
+}
+
+/* Vaccinations */
+.vaccinations-section {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.vaccinations-section h3 {
+  margin: 0 0 1rem;
+}
+
+.vaccination-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.vaccination-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.75rem;
+  background: #f8fafc;
+  border-radius: 0.5rem;
+}
+
+.vaccination-item.overdue {
+  background: #fef2f2;
+}
+
+.vaccination-item.overdue .vax-status {
+  color: #dc2626;
+  font-weight: 500;
+}
+
+.vax-name {
+  font-weight: 500;
+}
+
+.vax-status {
+  font-size: 0.9rem;
+  color: #64748b;
+}
+
+.all-current {
+  color: #10b981;
+  text-align: center;
+  padding: 1rem;
+}
+
+/* Owner Signals */
+.owner-signals {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.owner-signals h3 {
+  margin: 0 0 0.25rem;
+}
+
+.signals-note {
+  color: #64748b;
+  font-size: 0.85rem;
+  margin: 0 0 1rem;
+}
+
+.signals-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.signal-meter {
+  display: grid;
+  grid-template-columns: 100px 1fr 50px;
+  align-items: center;
+  gap: 1rem;
+}
+
+.signal-label {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.signal-bar {
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.signal-fill {
+  height: 100%;
+  border-radius: 4px;
+}
+
+.signal-meter.good .signal-fill { background: #10b981; }
+.signal-meter.ok .signal-fill { background: #f59e0b; }
+.signal-meter.alert .signal-fill { background: #ef4444; }
+
+.signal-value {
+  font-weight: 600;
+  text-align: right;
+}
+
+/* ============================================
+   PREDICTIONS VIEW
+   ============================================ */
+
+.predictions-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.predictions-header {
+  text-align: center;
+  padding: 1rem;
+}
+
+.predictions-header h2 {
+  margin: 0 0 0.5rem;
+}
+
+.predictions-intro {
+  color: #64748b;
+  margin: 0;
+}
+
+.risks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.risk-card {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  border-left: 4px solid;
+}
+
+.risk-card.high { border-color: #ef4444; }
+.risk-card.medium { border-color: #f59e0b; }
+.risk-card.low { border-color: #10b981; }
+
+.risk-header {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.risk-probability {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  background: #f8fafc;
+  border-radius: 0.5rem;
+}
+
+.probability-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.risk-card.high .probability-value { color: #ef4444; }
+.risk-card.medium .probability-value { color: #f59e0b; }
+.risk-card.low .probability-value { color: #10b981; }
+
+.probability-label {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.risk-info h4 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+.risk-timeframe {
+  font-size: 0.9rem;
+  color: #64748b;
+}
+
+.risk-basis {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: #475569;
+}
+
+.prevention-action {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: #f0fdf4;
+  border-radius: 0.5rem;
+  color: #166534;
+  font-weight: 500;
+}
+
+.prevention-icon {
+  width: 24px;
+  height: 24px;
+  background: #10b981;
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+
+.not-preventable {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: #f8fafc;
+  border-radius: 0.5rem;
+  color: #64748b;
+}
+
+.no-risks {
+  text-align: center;
+  padding: 3rem;
+  background: white;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.no-risks-icon {
+  width: 64px;
+  height: 64px;
+  background: #dcfce7;
+  color: #10b981;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  margin: 0 auto 1rem;
+}
+
+.no-risks h3 {
+  margin: 0 0 0.5rem;
+  color: #166534;
+}
+
+.no-risks p {
+  margin: 0;
+  color: #64748b;
+}
+
+/* Prediction Explainer */
+.prediction-explainer {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.prediction-explainer h3 {
+  margin: 0 0 1rem;
+}
+
+.explainer-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.explainer-card {
+  padding: 1rem;
+  background: #f8fafc;
+  border-radius: 0.75rem;
+}
+
+.explainer-icon {
+  font-size: 1.5rem;
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.explainer-card h4 {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.explainer-card p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+/* ============================================
+   JOURNEY VIEW
+   ============================================ */
+
+.journey-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.journey-header {
+  text-align: center;
+  padding: 1rem;
+}
+
+.journey-header h2 {
+  margin: 0 0 0.5rem;
+}
+
+.journey-stage-label {
+  margin: 0;
+  color: #64748b;
+}
+
+/* Journey Timeline */
+.journey-timeline {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.timeline-track {
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+}
+
+.timeline-track::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  right: 20px;
+  height: 3px;
+  background: #e2e8f0;
+}
+
+.timeline-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  position: relative;
+  z-index: 1;
+}
+
+.stage-marker {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: white;
+  border: 3px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.timeline-stage.past .stage-marker {
+  background: #10b981;
+  border-color: #10b981;
+  color: white;
+}
+
+.timeline-stage.current .stage-marker {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: white;
+  transform: scale(1.2);
+}
+
+.stage-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.stage-label {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.timeline-stage.future .stage-label {
+  color: #94a3b8;
+}
+
+.stage-age {
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+/* Current Stage Details */
+.current-stage-details {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.current-stage-details h3 {
+  margin: 0 0 1rem;
+}
+
+.stage-content {
+  padding: 1rem;
+  background: #f8fafc;
+  border-radius: 0.75rem;
+}
+
+.stage-focus {
+  margin: 0 0 1rem;
+  font-weight: 500;
+  color: #0f172a;
+}
+
+.stage-tips {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: #475569;
+}
+
+.stage-tips li {
+  margin-bottom: 0.5rem;
+}
+
+/* Milestones */
+.milestones {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.milestones h3 {
+  margin: 0 0 1rem;
+}
+
+.milestone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.milestone-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: #f8fafc;
+  border-radius: 0.5rem;
+}
+
+.milestone-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.milestone-item.completed .milestone-check {
+  background: #10b981;
+  color: white;
+}
+
+.milestone-label {
+  flex: 1;
+  font-weight: 500;
+}
+
+.milestone-item.pending .milestone-label {
+  color: #64748b;
+}
+
+.milestone-date {
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+/* ============================================
+   RESPONSIVE
+   ============================================ */
+
+@media (max-width: 640px) {
+  .companion-header {
+    flex-direction: column;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+
+  .companion-nav {
+    overflow-x: auto;
+  }
+
+  .score-factors,
+  .source-grid,
+  .explainer-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .timeline-track {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .timeline-track::before {
+    display: none;
+  }
+
+  .timeline-stage {
+    flex-direction: row;
+    gap: 1rem;
+  }
+
+  .stage-info {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .signal-meter {
+    grid-template-columns: 80px 1fr 40px;
+  }
+
+  .timeline-item {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .timeline-cost {
+    text-align: left;
+  }
+}
