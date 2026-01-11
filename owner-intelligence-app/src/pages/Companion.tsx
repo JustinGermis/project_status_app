@@ -59,8 +59,9 @@ export function Companion() {
         setSelectedPet(petsData[0]);
       }
     } catch (err) {
-      setError('Failed to load pet data');
-      console.error(err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to load pet data';
+      setError(errorMessage);
+      console.error('Data loading error:', err);
     } finally {
       setLoading(false);
     }
@@ -77,7 +78,15 @@ export function Companion() {
     );
   }
 
-  if (error || pets.length === 0) {
+  if (error) {
+    return (
+      <div className="companion-app">
+        <ErrorState error={error} onRetry={loadData} />
+      </div>
+    );
+  }
+
+  if (pets.length === 0) {
     return (
       <div className="companion-app">
         <EmptyState />
@@ -284,6 +293,69 @@ function EmptyState() {
         <strong>Example insight:</strong> When we see activity drop + late-night symptom searches + low insurance excess,
         we can predict a vet visit 2 weeks before it happens — and help you prepare.
       </p>
+    </div>
+  );
+}
+
+// ============================================
+// ERROR STATE - Shows connection/config issues
+// ============================================
+
+function ErrorState({ error, onRetry }: { error: string; onRetry: () => void }) {
+  const isEnvError = error.includes('Supabase') || error.includes('environment');
+  const isNetworkError = error.includes('network') || error.includes('fetch') || error.includes('Failed to fetch');
+
+  return (
+    <div className="error-state">
+      <div className="error-icon">⚠️</div>
+      <h2>Unable to load data</h2>
+
+      <div className="error-details">
+        <p className="error-message">{error}</p>
+
+        {isEnvError && (
+          <div className="error-help">
+            <h3>Missing database configuration</h3>
+            <p>The app needs Supabase credentials to connect to the database.</p>
+            <ol>
+              <li>Copy <code>.env.example</code> to <code>.env</code></li>
+              <li>Add your Supabase URL and anon key</li>
+              <li>Restart the development server</li>
+            </ol>
+            <pre className="env-example">
+{`VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key-here`}
+            </pre>
+          </div>
+        )}
+
+        {isNetworkError && (
+          <div className="error-help">
+            <h3>Network connection issue</h3>
+            <p>Could not reach the database. Check your internet connection and try again.</p>
+          </div>
+        )}
+
+        {!isEnvError && !isNetworkError && (
+          <div className="error-help">
+            <h3>Database query failed</h3>
+            <p>The database may be unavailable or the tables may not exist yet.</p>
+            <p>Make sure you've run the database setup scripts to create the synthetic data.</p>
+          </div>
+        )}
+      </div>
+
+      <button className="retry-button" onClick={onRetry}>
+        Try again
+      </button>
+
+      <div className="debug-info">
+        <details>
+          <summary>Debug information</summary>
+          <p>Check the browser console for more details.</p>
+          <p>Tables required: pitpat_pets, pitpat_daily_summaries, waggel_pets, waggel_policies, waggel_claims, joii_ai_triage_sessions, plus _extra tables</p>
+        </details>
+      </div>
     </div>
   );
 }
