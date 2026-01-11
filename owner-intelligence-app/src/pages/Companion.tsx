@@ -1,7 +1,10 @@
 /**
  * Companion - The Pet Ownership Platform
  *
- * A consumer-facing app that unifies all pet data into actionable insights
+ * Redesigned to clearly communicate:
+ * 1. WHY this exists (cross-company data = better decisions)
+ * 2. WHAT to do (actionable insights)
+ * 3. The VALUE of combining data sources
  */
 
 import { useState, useEffect } from 'react';
@@ -24,7 +27,8 @@ export function Companion() {
   const [selectedPet, setSelectedPet] = useState<CompanionPet | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<'daily' | 'profile' | 'predictions' | 'journey'>('daily');
+  const [view, setView] = useState<'insights' | 'actions' | 'profile' | 'data'>('insights');
+  const [showWelcome, setShowWelcome] = useState(true);
 
   useEffect(() => {
     loadPets();
@@ -51,7 +55,7 @@ export function Companion() {
       <div className="companion-app">
         <div className="loading-state">
           <div className="loading-spinner"></div>
-          <p>Loading your pets...</p>
+          <p>Connecting your pet data...</p>
         </div>
       </div>
     );
@@ -60,10 +64,7 @@ export function Companion() {
   if (error || pets.length === 0) {
     return (
       <div className="companion-app">
-        <div className="empty-state">
-          <h2>No pets found</h2>
-          <p>Connect your PitPat, Waggel, or Joii account to get started.</p>
-        </div>
+        <EmptyState />
       </div>
     );
   }
@@ -72,12 +73,15 @@ export function Companion() {
 
   return (
     <div className="companion-app">
+      {showWelcome && <WelcomeOverlay onDismiss={() => setShowWelcome(false)} />}
+
       <header className="companion-header">
         <div className="header-left">
           <h1 className="app-title">Companion</h1>
+          <span className="app-tagline">See what no single app can show you</span>
         </div>
 
-        {pets.length > 1 && (
+        {pets.length >= 1 && (
           <PetSelector
             pets={pets}
             selected={selectedPet}
@@ -90,47 +94,138 @@ export function Companion() {
         <>
           <nav className="companion-nav">
             <button
-              className={`nav-item ${view === 'daily' ? 'active' : ''}`}
-              onClick={() => setView('daily')}
+              className={`nav-item ${view === 'insights' ? 'active' : ''}`}
+              onClick={() => setView('insights')}
             >
-              Today
+              Insights
+            </button>
+            <button
+              className={`nav-item ${view === 'actions' ? 'active' : ''}`}
+              onClick={() => setView('actions')}
+            >
+              Actions
+              {selectedPet.actions.length > 0 && (
+                <span className="action-badge">{selectedPet.actions.length}</span>
+              )}
             </button>
             <button
               className={`nav-item ${view === 'profile' ? 'active' : ''}`}
               onClick={() => setView('profile')}
             >
-              Profile
+              {selectedPet.name}
             </button>
             <button
-              className={`nav-item ${view === 'predictions' ? 'active' : ''}`}
-              onClick={() => setView('predictions')}
+              className={`nav-item ${view === 'data' ? 'active' : ''}`}
+              onClick={() => setView('data')}
             >
-              Predictions
-            </button>
-            <button
-              className={`nav-item ${view === 'journey' ? 'active' : ''}`}
-              onClick={() => setView('journey')}
-            >
-              Journey
+              Data Sources
             </button>
           </nav>
 
           <main className="companion-main">
-            {view === 'daily' && dailyScore && (
-              <DailyView pet={selectedPet} score={dailyScore} />
+            {view === 'insights' && dailyScore && (
+              <InsightsView pet={selectedPet} score={dailyScore} />
+            )}
+            {view === 'actions' && (
+              <ActionsView pet={selectedPet} />
             )}
             {view === 'profile' && (
               <ProfileView pet={selectedPet} />
             )}
-            {view === 'predictions' && (
-              <PredictionsView pet={selectedPet} />
-            )}
-            {view === 'journey' && (
-              <JourneyView pet={selectedPet} />
+            {view === 'data' && (
+              <DataSourcesView pet={selectedPet} />
             )}
           </main>
         </>
       )}
+    </div>
+  );
+}
+
+// ============================================
+// WELCOME OVERLAY - Explains WHY
+// ============================================
+
+function WelcomeOverlay({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div className="welcome-overlay">
+      <div className="welcome-content">
+        <h1>Your pet data, finally connected</h1>
+        <p className="welcome-lead">
+          Activity trackers, insurance, vet records, nutrition — each app sees a piece.
+          <strong> Companion sees the whole picture.</strong>
+        </p>
+
+        <div className="welcome-examples">
+          <div className="welcome-example">
+            <span className="example-icon">📉</span>
+            <div>
+              <strong>Activity dropped 20% last week?</strong>
+              <p>We know that pattern precedes 75% of illness-related vet visits. Time for a check-up.</p>
+            </div>
+          </div>
+
+          <div className="welcome-example">
+            <span className="example-icon">🥗</span>
+            <div>
+              <strong>Switched to budget food last month?</strong>
+              <p>Dogs on that brand have 40% more digestive claims. Worth reconsidering.</p>
+            </div>
+          </div>
+
+          <div className="welcome-example">
+            <span className="example-icon">💊</span>
+            <div>
+              <strong>Bought joint supplements recently?</strong>
+              <p>60% of owners who buy those end up at the vet within 45 days. Book early, skip the wait.</p>
+            </div>
+          </div>
+        </div>
+
+        <p className="welcome-bottom">
+          These insights are impossible with any single app. They require connecting activity + insurance + health + nutrition + behavior.
+        </p>
+
+        <button className="welcome-button" onClick={onDismiss}>
+          Show me my insights
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// EMPTY STATE
+// ============================================
+
+function EmptyState() {
+  return (
+    <div className="empty-state">
+      <h2>Connect your first data source</h2>
+      <p>Companion works by combining data from multiple pet apps to reveal insights none of them can see alone.</p>
+
+      <div className="data-source-options">
+        <div className="source-option">
+          <span className="source-logo">🐕</span>
+          <span className="source-name">PitPat</span>
+          <span className="source-type">Activity tracking</span>
+        </div>
+        <div className="source-option">
+          <span className="source-logo">🛡️</span>
+          <span className="source-name">Waggel</span>
+          <span className="source-type">Insurance & claims</span>
+        </div>
+        <div className="source-option">
+          <span className="source-logo">🏥</span>
+          <span className="source-name">Joii</span>
+          <span className="source-type">Vet consultations</span>
+        </div>
+      </div>
+
+      <p className="empty-example">
+        <strong>Example insight:</strong> When we see activity drop + late-night symptom searches + low insurance excess,
+        we can predict a vet visit 2 weeks before it happens — and help you prepare.
+      </p>
     </div>
   );
 }
@@ -168,126 +263,290 @@ function PetSelector({
 }
 
 // ============================================
-// DAILY VIEW
+// INSIGHTS VIEW - The main value prop
 // ============================================
 
-function DailyView({ pet, score }: { pet: CompanionPet; score: DailyScore }) {
+function InsightsView({ pet, score }: { pet: CompanionPet; score: DailyScore }) {
+  // Calculate what cross-company insights we can show
+  const hasActivityData = pet.activity.dailyGoalPct > 0;
+  const hasInsuranceData = pet.insurance.hasPolicy;
+  const hasNutritionData = !!pet.nutrition.currentFood;
+  const hasVetData = pet.health.vetRecords.length > 0;
+  const connectedSources = [hasActivityData, hasInsuranceData, hasNutritionData, hasVetData].filter(Boolean).length;
+
   return (
-    <div className="daily-view">
-      {/* Hero Score */}
-      <section className="score-hero">
-        <div className="score-ring" data-score={score.score}>
-          <svg viewBox="0 0 100 100">
-            <circle
-              className="score-bg"
-              cx="50" cy="50" r="45"
-              fill="none"
-              strokeWidth="8"
-            />
-            <circle
-              className="score-fill"
-              cx="50" cy="50" r="45"
-              fill="none"
-              strokeWidth="8"
-              strokeDasharray={`${score.score * 2.83} 283`}
-              strokeLinecap="round"
-            />
-          </svg>
-          <div className="score-value">
+    <div className="insights-view">
+      {/* Cross-company insight hero */}
+      <section className="insight-hero">
+        <div className="insight-hero-content">
+          <h2>What your connected data reveals</h2>
+          <p className="insight-subtitle">
+            {connectedSources >= 2
+              ? `Combining ${connectedSources} data sources to see patterns no single app can detect`
+              : 'Connect more data sources to unlock cross-company insights'}
+          </p>
+        </div>
+      </section>
+
+      {/* Key discoveries */}
+      <section className="discoveries">
+        <h3>Discoveries for {pet.name}</h3>
+
+        {/* Activity insight */}
+        {hasActivityData && (
+          <DiscoveryCard
+            type={pet.activity.recentDrop ? 'warning' : 'positive'}
+            title={pet.activity.recentDrop
+              ? `Activity down ${pet.activity.dropPercent}% this week`
+              : `Activity on track at ${pet.activity.dailyGoalPct}%`}
+            insight={pet.activity.recentDrop
+              ? "This pattern precedes 75% of illness-related vet visits. Consider a wellness check."
+              : "Consistent activity correlates with 34% fewer health claims. Keep it up!"}
+            sources={['PitPat activity', 'Waggel claims data']}
+            action={pet.activity.recentDrop ? "Schedule vet check" : undefined}
+          />
+        )}
+
+        {/* Nutrition insight */}
+        {hasNutritionData ? (
+          <DiscoveryCard
+            type={pet.nutrition.giRiskLevel === 'high' ? 'warning' : 'info'}
+            title={`Currently feeding ${pet.nutrition.currentFood}`}
+            insight={pet.nutrition.giRiskLevel === 'high'
+              ? "This brand correlates with 40% more digestive claims in our data. Premium brands show significantly fewer GI issues."
+              : pet.nutrition.giRiskLevel === 'low'
+                ? "Great choice! This brand correlates with 35% fewer digestive claims compared to average."
+                : "This brand shows average digestive health outcomes in our claims data."}
+            sources={['Nutrition logs', 'Waggel claims analysis']}
+            action={pet.nutrition.giRiskLevel === 'high' ? "See recommended foods" : undefined}
+          />
+        ) : (
+          <DiscoveryCard
+            type="locked"
+            title="Food impact unknown"
+            insight="Track what you feed to see how it correlates with health outcomes. Some brands show 40% fewer digestive claims than others."
+            sources={['Add nutrition tracking']}
+          />
+        )}
+
+        {/* Social/illness insight */}
+        {pet.social.connectionCount > 0 ? (
+          <DiscoveryCard
+            type={pet.social.kennelCoughRisk === 'high' ? 'warning' : 'info'}
+            title={`${pet.social.connectionCount} regular social contacts`}
+            insight={pet.social.kennelCoughRisk === 'high'
+              ? "High social activity increases respiratory infection risk by 25%. Ensure vaccinations are current."
+              : "Social activity is healthy! Just keep vaccinations current to prevent illness spread."}
+            sources={['Social connections', 'Vet records', 'Claims data']}
+            action={pet.social.kennelCoughRisk === 'high' ? "Check vaccinations" : undefined}
+          />
+        ) : (
+          <DiscoveryCard
+            type="locked"
+            title="Social health patterns unknown"
+            insight="Track playdates and dog park visits to understand infection risk and social wellbeing."
+            sources={['Add social tracking']}
+          />
+        )}
+
+        {/* Owner behavior insight */}
+        {pet.ownerSignals.anxietyScore > 0.5 && (
+          <DiscoveryCard
+            type="info"
+            title="You're a careful pet parent"
+            insight="Your late-night symptom checks and thorough approach means you catch issues early. That's associated with 20% lower claim severity."
+            sources={['Joii triage patterns', 'Waggel claims']}
+          />
+        )}
+      </section>
+
+      {/* What-if scenarios */}
+      <section className="what-if-section">
+        <h3>What Companion can predict</h3>
+        <p className="what-if-intro">With connected data, we can spot these patterns:</p>
+
+        <div className="what-if-grid">
+          <WhatIfCard
+            pattern="Activity drops 20%+"
+            prediction="75% chance of vet visit within 2 weeks"
+            yourStatus={hasActivityData
+              ? (pet.activity.recentDrop ? 'triggered' : 'monitoring')
+              : 'needs-data'}
+          />
+          <WhatIfCard
+            pattern="Joint supplement purchase"
+            prediction="60% have related vet visit within 45 days"
+            yourStatus="needs-data"
+          />
+          <WhatIfCard
+            pattern="Budget food + GI symptoms"
+            prediction="Digestive claim likely within 30 days"
+            yourStatus={hasNutritionData && pet.nutrition.giRiskLevel === 'high' ? 'at-risk' : 'needs-data'}
+          />
+          <WhatIfCard
+            pattern="8+ social contacts"
+            prediction="25% higher respiratory illness risk"
+            yourStatus={pet.social.connectionCount > 8 ? 'at-risk' : 'monitoring'}
+          />
+        </div>
+      </section>
+
+      {/* Health summary */}
+      <section className="health-summary">
+        <div className="health-score-card">
+          <div className="score-visual">
             <span className="score-number">{score.score}</span>
-            <span className="score-trend">
-              {score.trend === 'up' ? '↑' : score.trend === 'down' ? '↓' : '→'}
-            </span>
+            <span className="score-label">Health Score</span>
           </div>
-        </div>
-        <h2 className="pet-greeting">
-          {pet.name}'s day
-        </h2>
-        <p className="todays-focus">{score.todaysFocus}</p>
-      </section>
-
-      {/* Score Breakdown */}
-      <section className="score-factors">
-        <ScoreFactor
-          label="Activity"
-          score={score.factors.activity.score}
-          status={score.factors.activity.label}
-          icon="🏃"
-        />
-        <ScoreFactor
-          label="Nutrition"
-          score={score.factors.nutrition.score}
-          status={score.factors.nutrition.label}
-          icon="🥗"
-        />
-        <ScoreFactor
-          label="Health"
-          score={score.factors.health.score}
-          status={score.factors.health.label}
-          icon="❤️"
-        />
-        <ScoreFactor
-          label="Social"
-          score={score.factors.social.score}
-          status={score.factors.social.label}
-          icon="🐕"
-        />
-      </section>
-
-      {/* Actions */}
-      {pet.actions.length > 0 && (
-        <section className="actions-section">
-          <h3>Do this now</h3>
-          <div className="actions-list">
-            {pet.actions.map(action => (
-              <ActionCard key={action.id} action={action} />
-            ))}
+          <div className="score-breakdown">
+            <div className="breakdown-item">
+              <span className="breakdown-label">Activity</span>
+              <div className="breakdown-bar">
+                <div className="breakdown-fill" style={{ width: `${score.factors.activity.score}%` }} />
+              </div>
+            </div>
+            <div className="breakdown-item">
+              <span className="breakdown-label">Nutrition</span>
+              <div className="breakdown-bar">
+                <div className="breakdown-fill" style={{ width: `${score.factors.nutrition.score}%` }} />
+              </div>
+            </div>
+            <div className="breakdown-item">
+              <span className="breakdown-label">Health history</span>
+              <div className="breakdown-bar">
+                <div className="breakdown-fill" style={{ width: `${score.factors.health.score}%` }} />
+              </div>
+            </div>
           </div>
-        </section>
-      )}
-
-      {/* Quick Stats */}
-      <section className="quick-stats">
-        <div className="stat">
-          <span className="stat-value">{pet.activity.dailyGoalPct}%</span>
-          <span className="stat-label">Today's goal</span>
-        </div>
-        <div className="stat">
-          <span className="stat-value">{pet.activity.weeklyAvgMinutes}</span>
-          <span className="stat-label">Avg mins/day</span>
-        </div>
-        <div className="stat">
-          <span className="stat-value">{pet.social.regularPlaymates}</span>
-          <span className="stat-label">Playmates</span>
         </div>
       </section>
     </div>
   );
 }
 
-function ScoreFactor({
-  label,
-  score,
-  status,
-  icon
+function DiscoveryCard({
+  type,
+  title,
+  insight,
+  sources,
+  action
 }: {
-  label: string;
-  score: number;
-  status: string;
-  icon: string;
+  type: 'positive' | 'warning' | 'info' | 'locked';
+  title: string;
+  insight: string;
+  sources: string[];
+  action?: string;
 }) {
-  const level = score >= 80 ? 'good' : score >= 60 ? 'ok' : 'alert';
+  return (
+    <div className={`discovery-card ${type}`}>
+      <div className="discovery-header">
+        <span className="discovery-icon">
+          {type === 'positive' && '✓'}
+          {type === 'warning' && '⚠'}
+          {type === 'info' && '💡'}
+          {type === 'locked' && '🔒'}
+        </span>
+        <h4>{title}</h4>
+      </div>
+      <p className="discovery-insight">{insight}</p>
+      <div className="discovery-footer">
+        <span className="discovery-sources">
+          Based on: {sources.join(' + ')}
+        </span>
+        {action && (
+          <button className="discovery-action">{action}</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function WhatIfCard({
+  pattern,
+  prediction,
+  yourStatus
+}: {
+  pattern: string;
+  prediction: string;
+  yourStatus: 'triggered' | 'at-risk' | 'monitoring' | 'needs-data';
+}) {
+  return (
+    <div className={`what-if-card ${yourStatus}`}>
+      <div className="what-if-pattern">{pattern}</div>
+      <div className="what-if-arrow">→</div>
+      <div className="what-if-prediction">{prediction}</div>
+      <div className="what-if-status">
+        {yourStatus === 'triggered' && <span className="status-triggered">⚠ Active now</span>}
+        {yourStatus === 'at-risk' && <span className="status-risk">Elevated risk</span>}
+        {yourStatus === 'monitoring' && <span className="status-ok">✓ Monitoring</span>}
+        {yourStatus === 'needs-data' && <span className="status-needs">Connect data</span>}
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// ACTIONS VIEW - What to do
+// ============================================
+
+function ActionsView({ pet }: { pet: CompanionPet }) {
+  const urgentActions = pet.actions.filter(a => a.priority === 'urgent');
+  const importantActions = pet.actions.filter(a => a.priority === 'important');
+  const suggestedActions = pet.actions.filter(a => a.priority === 'suggested');
 
   return (
-    <div className={`score-factor ${level}`}>
-      <span className="factor-icon">{icon}</span>
-      <div className="factor-bar">
-        <div className="factor-fill" style={{ width: `${score}%` }} />
-      </div>
-      <div className="factor-info">
-        <span className="factor-label">{label}</span>
-        <span className="factor-status">{status}</span>
-      </div>
+    <div className="actions-view">
+      <section className="actions-header">
+        <h2>What to do for {pet.name}</h2>
+        <p>Recommendations based on cross-company patterns</p>
+      </section>
+
+      {pet.actions.length === 0 ? (
+        <section className="no-actions">
+          <div className="no-actions-icon">✓</div>
+          <h3>No actions needed right now</h3>
+          <p>We're monitoring {pet.name}'s data for patterns. You'll see recommendations here when something needs attention.</p>
+
+          <div className="monitoring-status">
+            <h4>What we're watching</h4>
+            <ul>
+              <li>Activity level changes (↓20% triggers alert)</li>
+              <li>Vaccination schedule (overdue triggers alert)</li>
+              <li>Nutrition impact on health claims</li>
+              <li>Social contacts and illness correlation</li>
+            </ul>
+          </div>
+        </section>
+      ) : (
+        <>
+          {urgentActions.length > 0 && (
+            <section className="action-group urgent">
+              <h3>Do now</h3>
+              {urgentActions.map(action => (
+                <ActionCard key={action.id} action={action} />
+              ))}
+            </section>
+          )}
+
+          {importantActions.length > 0 && (
+            <section className="action-group important">
+              <h3>This week</h3>
+              {importantActions.map(action => (
+                <ActionCard key={action.id} action={action} />
+              ))}
+            </section>
+          )}
+
+          {suggestedActions.length > 0 && (
+            <section className="action-group suggested">
+              <h3>Consider</h3>
+              {suggestedActions.map(action => (
+                <ActionCard key={action.id} action={action} />
+              ))}
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -295,68 +554,80 @@ function ScoreFactor({
 function ActionCard({ action }: { action: Action }) {
   return (
     <div className={`action-card ${action.priority}`}>
-      <div className="action-header">
-        <span className={`action-priority ${action.priority}`}>
-          {action.priority === 'urgent' ? '!' : action.priority === 'important' ? '•' : '○'}
-        </span>
+      <div className="action-main">
         <h4>{action.title}</h4>
+        <p>{action.description}</p>
       </div>
-      <p className="action-description">{action.description}</p>
-      <p className="action-reason">
-        <span className="reason-icon">💡</span>
-        {action.reason}
-      </p>
-      <span className="action-source">{action.dataSource}</span>
+      <div className="action-why">
+        <span className="why-label">Why:</span>
+        <span className="why-text">{action.reason}</span>
+      </div>
+      <div className="action-source">
+        <span className="source-label">Based on:</span>
+        <span className="source-text">{action.dataSource}</span>
+      </div>
     </div>
   );
 }
 
 // ============================================
-// PROFILE VIEW
+// PROFILE VIEW - About this pet
 // ============================================
 
 function ProfileView({ pet }: { pet: CompanionPet }) {
   return (
     <div className="profile-view">
-      {/* Pet Header */}
-      <section className="pet-header">
-        <div className="pet-avatar-large">{pet.name[0]}</div>
-        <div className="pet-info">
+      <section className="profile-header">
+        <div className="profile-avatar">{pet.name[0]}</div>
+        <div className="profile-info">
           <h2>{pet.name}</h2>
-          <p className="pet-meta">{pet.breed} · {pet.ageYears} years old</p>
-          <span className={`health-badge score-${Math.floor(pet.healthScore / 20)}`}>
-            Health Score: {pet.healthScore}
-          </span>
+          <p>{pet.breed} · {pet.ageYears} years old</p>
+        </div>
+        <div className="profile-score">
+          <span className="score-value">{pet.healthScore}</span>
+          <span className="score-label">Health Score</span>
         </div>
       </section>
 
-      {/* Data Sources */}
-      <section className="data-sources">
-        <h3>Connected data</h3>
-        <div className="source-grid">
-          <DataSourceCard
-            name="Activity"
-            source="PitPat"
-            connected={true}
-            summary={`${pet.activity.dailyGoalPct}% daily goal`}
+      {/* Lifecycle */}
+      <section className="lifecycle-section">
+        <h3>Life stage: {formatStage(pet.lifecycleStage)}</h3>
+        <div className="lifecycle-bar">
+          {['onboarding', 'daily_care', 'senior', 'end_of_life'].map(stage => (
+            <div
+              key={stage}
+              className={`lifecycle-stage ${pet.lifecycleStage === stage ? 'current' : ''}`}
+            >
+              {formatStage(stage)}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Key metrics */}
+      <section className="metrics-section">
+        <h3>Key metrics</h3>
+        <div className="metrics-grid">
+          <MetricCard
+            label="Activity"
+            value={`${pet.activity.dailyGoalPct}%`}
+            subtext="of daily goal"
+            trend={pet.activity.trend}
           />
-          <DataSourceCard
-            name="Insurance"
-            source="Waggel"
-            connected={pet.insurance.hasPolicy}
-            summary={pet.insurance.hasPolicy ? `${pet.insurance.claimCount} claims` : 'Not connected'}
+          <MetricCard
+            label="Claims"
+            value={pet.insurance.claimCount.toString()}
+            subtext={pet.insurance.hasPolicy ? 'total claims' : 'no policy'}
           />
-          <DataSourceCard
-            name="Nutrition"
-            source="Companion"
-            connected={!!pet.nutrition.currentFood}
-            summary={pet.nutrition.currentFood || 'Not tracked'}
+          <MetricCard
+            label="Vet visits"
+            value={pet.health.vetRecords.length.toString()}
+            subtext="on record"
           />
-          <DataSourceCard
-            name="Vet Records"
-            source="Companion"
-            connected={!!pet.health.lastVetVisit}
-            summary={pet.health.lastVetVisit ? `Last: ${formatDate(pet.health.lastVetVisit)}` : 'No records'}
+          <MetricCard
+            label="Social"
+            value={pet.social.regularPlaymates.toString()}
+            subtext="regular playmates"
           />
         </div>
       </section>
@@ -366,389 +637,173 @@ function ProfileView({ pet }: { pet: CompanionPet }) {
         <section className="lineage-section">
           <h3>Origin</h3>
           <div className="lineage-card">
-            <div className="lineage-header">
-              <span className="source-type">{pet.lineage.sourceType}</span>
-              <span className="source-name">{pet.lineage.sourceName}</span>
-              {pet.lineage.sourceRating && (
-                <span className="source-rating">★ {pet.lineage.sourceRating.toFixed(1)}</span>
-              )}
-            </div>
+            <span className="lineage-type">{pet.lineage.sourceType}</span>
+            <span className="lineage-name">{pet.lineage.sourceName}</span>
+            {pet.lineage.sourceRating && (
+              <span className="lineage-rating">★ {pet.lineage.sourceRating.toFixed(1)}</span>
+            )}
             {pet.lineage.hereditaryRisks.length > 0 && (
-              <div className="hereditary-risks">
-                <span className="risk-label">Hereditary factors:</span>
-                {pet.lineage.hereditaryRisks.map(risk => (
-                  <span key={risk} className="risk-tag">{risk.replace('_', ' ')}</span>
-                ))}
+              <div className="hereditary-note">
+                <strong>Watch for:</strong> {pet.lineage.hereditaryRisks.join(', ')}
               </div>
             )}
           </div>
         </section>
       )}
 
-      {/* Health Timeline */}
-      <section className="health-timeline">
-        <h3>Health history</h3>
-        {pet.health.vetRecords.length > 0 ? (
-          <div className="timeline">
-            {pet.health.vetRecords.slice(0, 5).map((record, i) => (
-              <div key={i} className={`timeline-item ${record.severity}`}>
-                <span className="timeline-date">{formatDate(record.date)}</span>
-                <div className="timeline-content">
-                  <span className="timeline-type">{record.type}</span>
-                  <span className="timeline-diagnosis">{record.diagnosis}</span>
-                  {record.hadActivityDrop && (
-                    <span className="activity-drop-badge">Activity drop detected before visit</span>
-                  )}
-                </div>
-                <span className="timeline-cost">£{record.cost}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="empty-timeline">No vet records yet</p>
-        )}
-      </section>
-
-      {/* Vaccinations */}
-      <section className="vaccinations-section">
-        <h3>Vaccinations</h3>
-        {pet.health.upcomingVaccinations.length > 0 ? (
-          <div className="vaccination-list">
-            {pet.health.upcomingVaccinations.map(vax => (
-              <div
-                key={vax.name}
-                className={`vaccination-item ${vax.overdueDays > 0 ? 'overdue' : 'upcoming'}`}
-              >
-                <span className="vax-name">{vax.name}</span>
-                <span className="vax-status">
-                  {vax.overdueDays > 0
-                    ? `${vax.overdueDays} days overdue`
-                    : `Due ${formatDate(vax.dueDate)}`}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="all-current">All vaccinations current</p>
-        )}
-      </section>
-
-      {/* Owner Signals */}
-      <section className="owner-signals">
-        <h3>Owner insights</h3>
-        <p className="signals-note">Based on cross-company behavior patterns</p>
-        <div className="signals-grid">
-          <SignalMeter label="Engagement" value={pet.ownerSignals.engagementScore} />
-          <SignalMeter label="Compliance" value={pet.ownerSignals.complianceScore} />
-          <SignalMeter label="Anxiety level" value={pet.ownerSignals.anxietyScore} inverted />
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function DataSourceCard({
-  name,
-  source,
-  connected,
-  summary
-}: {
-  name: string;
-  source: string;
-  connected: boolean;
-  summary: string;
-}) {
-  return (
-    <div className={`data-source-card ${connected ? 'connected' : 'disconnected'}`}>
-      <div className="source-header">
-        <span className="source-name">{name}</span>
-        <span className="source-provider">{source}</span>
-      </div>
-      <span className="source-summary">{summary}</span>
-      <span className={`connection-status ${connected ? 'on' : 'off'}`}>
-        {connected ? '●' : '○'}
-      </span>
-    </div>
-  );
-}
-
-function SignalMeter({ label, value, inverted }: { label: string; value: number; inverted?: boolean }) {
-  const displayValue = Math.round(value * 100);
-  const level = inverted
-    ? (value < 0.3 ? 'good' : value < 0.6 ? 'ok' : 'alert')
-    : (value >= 0.7 ? 'good' : value >= 0.4 ? 'ok' : 'alert');
-
-  return (
-    <div className={`signal-meter ${level}`}>
-      <span className="signal-label">{label}</span>
-      <div className="signal-bar">
-        <div className="signal-fill" style={{ width: `${displayValue}%` }} />
-      </div>
-      <span className="signal-value">{displayValue}%</span>
-    </div>
-  );
-}
-
-// ============================================
-// PREDICTIONS VIEW
-// ============================================
-
-function PredictionsView({ pet }: { pet: CompanionPet }) {
-  const risks = pet.health.predictedRisks;
-
-  return (
-    <div className="predictions-view">
-      <section className="predictions-header">
-        <h2>What's ahead for {pet.name}</h2>
-        <p className="predictions-intro">
-          Based on activity patterns, nutrition, genetics, and cross-company health data
-        </p>
-      </section>
-
-      {risks.length > 0 ? (
-        <section className="risks-list">
-          {risks.map((risk, i) => (
-            <RiskCard key={i} risk={risk} />
+      {/* Predictions */}
+      {pet.health.predictedRisks.length > 0 && (
+        <section className="predictions-section">
+          <h3>Predicted risks</h3>
+          {pet.health.predictedRisks.map((risk, i) => (
+            <PredictionCard key={i} risk={risk} />
           ))}
         </section>
-      ) : (
-        <section className="no-risks">
-          <div className="no-risks-icon">✓</div>
-          <h3>Looking good!</h3>
-          <p>No elevated risks detected based on current data</p>
-        </section>
-      )}
-
-      <section className="prediction-explainer">
-        <h3>How predictions work</h3>
-        <div className="explainer-cards">
-          <div className="explainer-card">
-            <span className="explainer-icon">📊</span>
-            <h4>Activity patterns</h4>
-            <p>A 20%+ drop in activity precedes 75% of illness vet visits</p>
-          </div>
-          <div className="explainer-card">
-            <span className="explainer-icon">🥗</span>
-            <h4>Nutrition tracking</h4>
-            <p>Premium food brands correlate with 35% fewer GI claims</p>
-          </div>
-          <div className="explainer-card">
-            <span className="explainer-icon">🐕</span>
-            <h4>Social connections</h4>
-            <p>High social activity increases respiratory infection risk</p>
-          </div>
-          <div className="explainer-card">
-            <span className="explainer-icon">🧬</span>
-            <h4>Lineage data</h4>
-            <p>Hereditary conditions from breeder/parent health records</p>
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function RiskCard({ risk }: { risk: PredictedRisk }) {
-  const probabilityLevel = risk.probability >= 0.6 ? 'high' : risk.probability >= 0.3 ? 'medium' : 'low';
-
-  return (
-    <div className={`risk-card ${probabilityLevel}`}>
-      <div className="risk-header">
-        <div className="risk-probability">
-          <span className="probability-value">{Math.round(risk.probability * 100)}%</span>
-          <span className="probability-label">likelihood</span>
-        </div>
-        <div className="risk-info">
-          <h4>{risk.condition}</h4>
-          <span className="risk-timeframe">Within {risk.timeframe}</span>
-        </div>
-      </div>
-
-      <p className="risk-basis">
-        <span className="basis-icon">📈</span>
-        {risk.basedOn}
-      </p>
-
-      {risk.preventable && risk.preventionAction && (
-        <div className="prevention-action">
-          <span className="prevention-icon">✓</span>
-          <span>{risk.preventionAction}</span>
-        </div>
-      )}
-
-      {!risk.preventable && (
-        <div className="not-preventable">
-          <span className="monitor-icon">👁</span>
-          <span>Monitor recommended</span>
-        </div>
       )}
     </div>
   );
 }
 
-// ============================================
-// JOURNEY VIEW
-// ============================================
-
-function JourneyView({ pet }: { pet: CompanionPet }) {
-  const stages: { id: string; label: string; ageRange: string }[] = [
-    { id: 'choosing', label: 'Choosing', ageRange: 'Pre-adoption' },
-    { id: 'onboarding', label: 'Onboarding', ageRange: '0-1 year' },
-    { id: 'daily_care', label: 'Daily Care', ageRange: '1-7 years' },
-    { id: 'senior', label: 'Senior', ageRange: '7-10 years' },
-    { id: 'end_of_life', label: 'Golden Years', ageRange: '10+ years' },
-  ];
-
-  const currentIndex = stages.findIndex(s =>
-    s.id === pet.lifecycleStage ||
-    (pet.lifecycleStage === 'health_event' && s.id === 'daily_care') ||
-    (pet.lifecycleStage === 'life_change' && s.id === 'daily_care')
-  );
-
-  return (
-    <div className="journey-view">
-      <section className="journey-header">
-        <h2>{pet.name}'s Journey</h2>
-        <p className="journey-stage-label">
-          Currently: <strong>{formatStage(pet.lifecycleStage)}</strong>
-        </p>
-      </section>
-
-      {/* Timeline */}
-      <section className="journey-timeline">
-        <div className="timeline-track">
-          {stages.map((stage, i) => (
-            <div
-              key={stage.id}
-              className={`timeline-stage ${i < currentIndex ? 'past' : i === currentIndex ? 'current' : 'future'}`}
-            >
-              <div className="stage-marker">
-                {i < currentIndex ? '✓' : i === currentIndex ? '●' : '○'}
-              </div>
-              <div className="stage-info">
-                <span className="stage-label">{stage.label}</span>
-                <span className="stage-age">{stage.ageRange}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Current Stage Details */}
-      <section className="current-stage-details">
-        <h3>What matters now</h3>
-        <StageContent stage={pet.lifecycleStage} />
-      </section>
-
-      {/* Milestones */}
-      <section className="milestones">
-        <h3>Milestones</h3>
-        <div className="milestone-list">
-          <MilestoneItem
-            label="First vet visit"
-            completed={pet.health.vetRecords.length > 0}
-            date={pet.health.vetRecords[pet.health.vetRecords.length - 1]?.date}
-          />
-          <MilestoneItem
-            label="Core vaccinations"
-            completed={pet.health.upcomingVaccinations.filter(v => v.overdueDays > 0).length === 0}
-          />
-          <MilestoneItem
-            label="Insurance coverage"
-            completed={pet.insurance.hasPolicy}
-          />
-          <MilestoneItem
-            label="Regular activity"
-            completed={pet.activity.dailyGoalPct >= 70}
-          />
-          <MilestoneItem
-            label="Social connections"
-            completed={pet.social.regularPlaymates >= 2}
-          />
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function StageContent({ stage }: { stage: string }) {
-  const content: Record<string, { focus: string; tips: string[] }> = {
-    onboarding: {
-      focus: 'Building foundations for a healthy life',
-      tips: [
-        'Complete vaccination schedule',
-        'Establish regular vet relationship',
-        'Set up insurance coverage',
-        'Build consistent activity routine'
-      ]
-    },
-    daily_care: {
-      focus: 'Maintaining health through daily habits',
-      tips: [
-        'Monitor activity levels for changes',
-        'Track nutrition and appetite',
-        'Keep vaccinations current',
-        'Build social connections'
-      ]
-    },
-    health_event: {
-      focus: 'Managing current health situation',
-      tips: [
-        'Follow vet treatment plan',
-        'Monitor symptoms closely',
-        'Track recovery progress',
-        'Adjust activity as needed'
-      ]
-    },
-    senior: {
-      focus: 'Adapting care for aging needs',
-      tips: [
-        'More frequent health check-ups',
-        'Joint supplements may help',
-        'Adjust exercise intensity',
-        'Watch for cognitive changes'
-      ]
-    },
-    end_of_life: {
-      focus: 'Comfort and quality of life',
-      tips: [
-        'Focus on comfort and happiness',
-        'Regular quality of life assessments',
-        'Pain management as needed',
-        'Cherish every moment'
-      ]
-    }
-  };
-
-  const stageKey = ['choosing', 'life_change'].includes(stage) ? 'daily_care' : stage;
-  const info = content[stageKey] || content.daily_care;
-
-  return (
-    <div className="stage-content">
-      <p className="stage-focus">{info.focus}</p>
-      <ul className="stage-tips">
-        {info.tips.map((tip, i) => (
-          <li key={i}>{tip}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function MilestoneItem({
+function MetricCard({
   label,
-  completed,
-  date
+  value,
+  subtext,
+  trend
 }: {
   label: string;
-  completed: boolean;
-  date?: string;
+  value: string;
+  subtext: string;
+  trend?: number;
 }) {
   return (
-    <div className={`milestone-item ${completed ? 'completed' : 'pending'}`}>
-      <span className="milestone-check">{completed ? '✓' : '○'}</span>
-      <span className="milestone-label">{label}</span>
-      {date && <span className="milestone-date">{formatDate(date)}</span>}
+    <div className="metric-card">
+      <span className="metric-label">{label}</span>
+      <span className="metric-value">
+        {value}
+        {trend !== undefined && (
+          <span className={`metric-trend ${trend > 0 ? 'up' : trend < 0 ? 'down' : ''}`}>
+            {trend > 0 ? '↑' : trend < 0 ? '↓' : ''}
+          </span>
+        )}
+      </span>
+      <span className="metric-subtext">{subtext}</span>
+    </div>
+  );
+}
+
+function PredictionCard({ risk }: { risk: PredictedRisk }) {
+  return (
+    <div className={`prediction-card ${risk.probability > 0.5 ? 'high' : 'medium'}`}>
+      <div className="prediction-header">
+        <span className="prediction-condition">{risk.condition}</span>
+        <span className="prediction-probability">{Math.round(risk.probability * 100)}% likely</span>
+      </div>
+      <p className="prediction-basis">{risk.basedOn}</p>
+      {risk.preventable && risk.preventionAction && (
+        <div className="prediction-action">
+          <span>Preventable:</span> {risk.preventionAction}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================
+// DATA SOURCES VIEW - What's connected
+// ============================================
+
+function DataSourcesView({ pet }: { pet: CompanionPet }) {
+  const sources = [
+    {
+      name: 'Activity Tracking',
+      provider: 'PitPat',
+      connected: pet.activity.dailyGoalPct > 0,
+      data: pet.activity.dailyGoalPct > 0 ? `${pet.activity.weeklyAvgMinutes} mins/day avg` : null,
+      value: 'Predicts health events from activity patterns'
+    },
+    {
+      name: 'Insurance',
+      provider: 'Waggel',
+      connected: pet.insurance.hasPolicy,
+      data: pet.insurance.hasPolicy ? `${pet.insurance.claimCount} claims, £${pet.insurance.totalClaimed} total` : null,
+      value: 'Enables outcome tracking for all other data'
+    },
+    {
+      name: 'Nutrition',
+      provider: 'Companion',
+      connected: !!pet.nutrition.currentFood,
+      data: pet.nutrition.currentFood || null,
+      value: 'Links diet to digestive health outcomes'
+    },
+    {
+      name: 'Vet Records',
+      provider: 'Companion',
+      connected: pet.health.vetRecords.length > 0,
+      data: pet.health.vetRecords.length > 0 ? `${pet.health.vetRecords.length} visits recorded` : null,
+      value: 'Complete health history for predictions'
+    },
+    {
+      name: 'Training',
+      provider: 'Companion',
+      connected: !!pet.training.method,
+      data: pet.training.method || null,
+      value: 'Correlates training methods with behavior outcomes'
+    },
+    {
+      name: 'Social Connections',
+      provider: 'Companion',
+      connected: pet.social.connectionCount > 0,
+      data: pet.social.connectionCount > 0 ? `${pet.social.connectionCount} connections` : null,
+      value: 'Tracks illness transmission patterns'
+    }
+  ];
+
+  const connectedCount = sources.filter(s => s.connected).length;
+
+  return (
+    <div className="data-sources-view">
+      <section className="sources-header">
+        <h2>Connected data sources</h2>
+        <p>{connectedCount} of {sources.length} connected — more sources = better predictions</p>
+      </section>
+
+      <section className="sources-list">
+        {sources.map(source => (
+          <div key={source.name} className={`source-card ${source.connected ? 'connected' : 'disconnected'}`}>
+            <div className="source-status">
+              {source.connected ? '●' : '○'}
+            </div>
+            <div className="source-details">
+              <div className="source-header">
+                <span className="source-name">{source.name}</span>
+                <span className="source-provider">{source.provider}</span>
+              </div>
+              {source.connected && source.data && (
+                <span className="source-data">{source.data}</span>
+              )}
+              <span className="source-value">{source.value}</span>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="data-explanation">
+        <h3>Why more data = better insights</h3>
+        <div className="explanation-examples">
+          <div className="explanation-item">
+            <span className="explanation-formula">Activity alone:</span>
+            <span className="explanation-result">"Your dog walked 45 minutes today"</span>
+          </div>
+          <div className="explanation-item">
+            <span className="explanation-formula">Activity + Claims:</span>
+            <span className="explanation-result">"Activity drop detected — this pattern precedes 75% of illness claims"</span>
+          </div>
+          <div className="explanation-item">
+            <span className="explanation-formula">Activity + Claims + Nutrition:</span>
+            <span className="explanation-result">"Activity drop + budget food = 60% chance of digestive claim within 30 days"</span>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
@@ -756,11 +811,6 @@ function MilestoneItem({
 // ============================================
 // HELPERS
 // ============================================
-
-function formatDate(dateStr: string): string {
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
 
 function formatStage(stage: string): string {
   const labels: Record<string, string> = {
