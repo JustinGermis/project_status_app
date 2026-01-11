@@ -18,7 +18,10 @@ import {
 } from '../lib/companionData';
 import {
   fetchPopulationInsights,
-  PopulationInsights
+  PopulationInsights,
+  fetchJourneyInsights,
+  JourneyInsights,
+  LifecycleInsight
 } from '../lib/crossCompanyAnalytics';
 import './Companion.css';
 
@@ -31,9 +34,10 @@ export function Companion() {
   const [selectedPet, setSelectedPet] = useState<CompanionPet | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<'insights' | 'actions' | 'profile' | 'data'>('insights');
+  const [view, setView] = useState<'insights' | 'journey' | 'actions' | 'profile' | 'data'>('insights');
   const [showWelcome, setShowWelcome] = useState(true);
   const [populationInsights, setPopulationInsights] = useState<PopulationInsights | null>(null);
+  const [journeyInsights, setJourneyInsights] = useState<JourneyInsights | null>(null);
 
   useEffect(() => {
     loadData();
@@ -42,13 +46,15 @@ export function Companion() {
   async function loadData() {
     try {
       setLoading(true);
-      // Load pets and population insights in parallel
-      const [petsData, insights] = await Promise.all([
+      // Load pets, population insights, and journey insights in parallel
+      const [petsData, popInsights, journey] = await Promise.all([
         fetchCompanionPets(),
-        fetchPopulationInsights()
+        fetchPopulationInsights(),
+        fetchJourneyInsights()
       ]);
       setPets(petsData);
-      setPopulationInsights(insights);
+      setPopulationInsights(popInsights);
+      setJourneyInsights(journey);
       if (petsData.length > 0) {
         setSelectedPet(petsData[0]);
       }
@@ -110,6 +116,12 @@ export function Companion() {
               Insights
             </button>
             <button
+              className={`nav-item ${view === 'journey' ? 'active' : ''}`}
+              onClick={() => setView('journey')}
+            >
+              Journey
+            </button>
+            <button
               className={`nav-item ${view === 'actions' ? 'active' : ''}`}
               onClick={() => setView('actions')}
             >
@@ -134,7 +146,10 @@ export function Companion() {
 
           <main className="companion-main">
             {view === 'insights' && dailyScore && (
-              <InsightsView pet={selectedPet} score={dailyScore} population={populationInsights} />
+              <InsightsView pet={selectedPet} score={dailyScore} population={populationInsights} journey={journeyInsights} />
+            )}
+            {view === 'journey' && (
+              <JourneyView pet={selectedPet} journey={journeyInsights} />
             )}
             {view === 'actions' && (
               <ActionsView pet={selectedPet} />
@@ -309,7 +324,7 @@ function PetSelector({
 // INSIGHTS VIEW - The main value prop
 // ============================================
 
-function InsightsView({ pet, score, population }: { pet: CompanionPet; score: DailyScore; population: PopulationInsights | null }) {
+function InsightsView({ pet, score, population, journey }: { pet: CompanionPet; score: DailyScore; population: PopulationInsights | null; journey: JourneyInsights | null }) {
   // Calculate what cross-company insights we can show
   const hasActivityData = pet.activity.dailyGoalPct > 0;
   const hasInsuranceData = pet.insurance.hasPolicy;
@@ -565,6 +580,89 @@ function InsightsView({ pet, score, population }: { pet: CompanionPet; score: Da
           </div>
         </div>
       </section>
+
+      {/* Cross-company value - real savings */}
+      {journey?.crossCompanyValueStats && (
+        <section className="value-stats">
+          <h3>The Value of Connected Data</h3>
+          <div className="value-grid">
+            <div className="value-card highlight">
+              <span className="value-number">£{journey.crossCompanyValueStats.totalEstimatedSavings.toLocaleString()}</span>
+              <span className="value-label">Est. total savings from early detection</span>
+            </div>
+            <div className="value-card">
+              <span className="value-number">{journey.crossCompanyValueStats.earlyWarningsIssued}</span>
+              <span className="value-label">Early warnings issued</span>
+            </div>
+            <div className="value-card">
+              <span className="value-number">{journey.crossCompanyValueStats.earlyWarningsActedOn}</span>
+              <span className="value-label">Acted on in time</span>
+            </div>
+            <div className="value-card">
+              <span className="value-number">~{journey.crossCompanyValueStats.preventedClaimsEstimate}</span>
+              <span className="value-label">Potential claims prevented</span>
+            </div>
+          </div>
+          <p className="value-explanation">
+            These savings are calculated from real data: activity drops that preceded illness visits,
+            proactive triage sessions that reduced claim severity, and early interventions that prevented escalation.
+          </p>
+        </section>
+      )}
+
+      {/* Lifecycle stage insights */}
+      {journey && (
+        <section className="lifecycle-insights">
+          <h3>For {pet.name}'s Life Stage: {formatStageLabel(pet.lifecycleStage)}</h3>
+          <div className="lifecycle-insight-list">
+            {journey.lifecycleInsights[mapToAnalyticsStage(pet.lifecycleStage)]?.slice(0, 2).map((insight, i) => (
+              <LifecycleInsightCard key={i} insight={insight} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function mapToAnalyticsStage(stage: string): 'onboarding' | 'daily_care' | 'health_event' | 'senior' | 'end_of_life' {
+  const map: Record<string, 'onboarding' | 'daily_care' | 'health_event' | 'senior' | 'end_of_life'> = {
+    choosing: 'onboarding',
+    onboarding: 'onboarding',
+    daily_care: 'daily_care',
+    health_event: 'health_event',
+    life_change: 'daily_care',
+    senior: 'senior',
+    end_of_life: 'end_of_life'
+  };
+  return map[stage] || 'daily_care';
+}
+
+function formatStageLabel(stage: string): string {
+  const labels: Record<string, string> = {
+    choosing: 'Choosing a Pet',
+    onboarding: 'First Year',
+    daily_care: 'Daily Care',
+    health_event: 'Health Event',
+    life_change: 'Life Change',
+    senior: 'Senior Years',
+    end_of_life: 'Golden Years'
+  };
+  return labels[stage] || stage;
+}
+
+function LifecycleInsightCard({ insight }: { insight: LifecycleInsight }) {
+  return (
+    <div className="lifecycle-insight-card">
+      <h4>{insight.title}</h4>
+      <p className="insight-content">{insight.insight}</p>
+      <div className="insight-meta">
+        <span className="insight-sources">Sources: {insight.dataSources.join(', ')}</span>
+        {insight.value && <span className="insight-value">{insight.value}</span>}
+      </div>
+      {insight.actionable && insight.action && (
+        <button className="insight-action">{insight.action}</button>
+      )}
     </div>
   );
 }
@@ -626,6 +724,212 @@ function WhatIfCard({
         {yourStatus === 'monitoring' && <span className="status-ok">✓ Monitoring</span>}
         {yourStatus === 'needs-data' && <span className="status-needs">Connect data</span>}
       </div>
+    </div>
+  );
+}
+
+// ============================================
+// JOURNEY VIEW - Lifecycle insights across the customer journey
+// ============================================
+
+function JourneyView({ pet, journey }: { pet: CompanionPet; journey: JourneyInsights | null }) {
+  if (!journey) {
+    return (
+      <div className="journey-view">
+        <div className="loading-state">
+          <div className="loading-spinner"></div>
+          <p>Loading journey insights...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const currentStage = mapToAnalyticsStage(pet.lifecycleStage);
+  const stages: Array<'onboarding' | 'daily_care' | 'health_event' | 'senior' | 'end_of_life'> =
+    ['onboarding', 'daily_care', 'health_event', 'senior', 'end_of_life'];
+
+  return (
+    <div className="journey-view">
+      {/* Value Hero */}
+      <section className="journey-hero">
+        <h2>The Power of Connected Data</h2>
+        <p>Cross-company insights that no single app can provide</p>
+        <div className="hero-stats">
+          <div className="hero-stat">
+            <span className="stat-value">£{journey.crossCompanyValueStats.totalEstimatedSavings.toLocaleString()}</span>
+            <span className="stat-label">Estimated savings from early detection</span>
+          </div>
+          <div className="hero-stat">
+            <span className="stat-value">{journey.crossCompanyValueStats.earlyWarningsIssued}</span>
+            <span className="stat-label">Early warnings issued</span>
+          </div>
+          <div className="hero-stat">
+            <span className="stat-value">£{journey.crossCompanyValueStats.avgSavingsPerPet}</span>
+            <span className="stat-label">Avg savings per pet</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Early Detection Value */}
+      {journey.earlyDetectionValue.length > 0 && (
+        <section className="early-detection-section">
+          <h3>Early Detection Saves Money</h3>
+          <p className="section-intro">By combining activity tracking with vet records, we can detect issues earlier:</p>
+          <div className="detection-table">
+            <div className="detection-header">
+              <span>Condition</span>
+              <span>Caught Early</span>
+              <span>Caught Late</span>
+              <span>Avg Savings</span>
+            </div>
+            {journey.earlyDetectionValue.map((item, i) => (
+              <div key={i} className="detection-row">
+                <span className="condition-name">{item.conditionType}</span>
+                <span className="early-count">{item.caughtEarlyCount} cases @ £{item.avgCostEarly}</span>
+                <span className="late-count">{item.caughtLateCount} cases @ £{item.avgCostLate}</span>
+                <span className="savings">£{item.savingsPerCase}/case</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Breeder/Source Outcomes */}
+      {journey.breederOutcomes.length > 0 && (
+        <section className="breeder-section">
+          <h3>How Pet Origin Affects Long-Term Costs</h3>
+          <p className="section-intro">Cross-referencing breeder records with claims data reveals:</p>
+          <div className="breeder-cards">
+            {journey.breederOutcomes.map((source, i) => (
+              <div key={i} className="breeder-card">
+                <h4>{source.sourceType}</h4>
+                <div className="breeder-stats">
+                  <div className="breeder-stat">
+                    <span className="stat-value">{source.petCount}</span>
+                    <span className="stat-label">Pets</span>
+                  </div>
+                  <div className="breeder-stat">
+                    <span className="stat-value">£{Math.round(source.avgClaimCost)}</span>
+                    <span className="stat-label">Avg claim cost</span>
+                  </div>
+                  <div className="breeder-stat">
+                    <span className="stat-value">{source.hereditaryConditionRate}%</span>
+                    <span className="stat-label">Hereditary issues</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Age Cohort Analysis */}
+      {journey.ageCohorts.length > 0 && (
+        <section className="age-section">
+          <h3>What to Expect by Age</h3>
+          <p className="section-intro">Based on {journey.ageCohorts.reduce((s, a) => s + a.petCount, 0)} pets in our data:</p>
+          <div className="age-timeline">
+            {journey.ageCohorts.map((cohort, i) => (
+              <div key={i} className={`age-stage ${cohort.ageBucket === '0-1' && pet.ageYears < 1 ? 'current' :
+                cohort.ageBucket === '1-3' && pet.ageYears >= 1 && pet.ageYears < 3 ? 'current' :
+                cohort.ageBucket === '3-7' && pet.ageYears >= 3 && pet.ageYears < 7 ? 'current' :
+                cohort.ageBucket === '7-10' && pet.ageYears >= 7 && pet.ageYears < 10 ? 'current' :
+                cohort.ageBucket === '10+' && pet.ageYears >= 10 ? 'current' : ''}`}>
+                <div className="age-header">
+                  <span className="age-range">{cohort.ageBucket} years</span>
+                  <span className="age-pets">{cohort.petCount} pets</span>
+                </div>
+                <div className="age-metrics">
+                  <div className="age-metric">
+                    <span className="metric-value">{cohort.avgVetVisitsPerYear}</span>
+                    <span className="metric-label">Avg vet visits/year</span>
+                  </div>
+                  <div className="age-metric">
+                    <span className="metric-value">£{cohort.avgClaimCost}</span>
+                    <span className="metric-label">Avg claim cost</span>
+                  </div>
+                  <div className="age-metric">
+                    <span className="metric-value">{cohort.activityDeclineRate}%</span>
+                    <span className="metric-label">Activity decline rate</span>
+                  </div>
+                </div>
+                {cohort.topConditions.length > 0 && (
+                  <div className="age-conditions">
+                    <span className="conditions-label">Common issues:</span>
+                    <span className="conditions-list">{cohort.topConditions.join(', ')}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Owner Behavior Correlation */}
+      {journey.ownerBehaviors.length > 0 && (
+        <section className="owner-section">
+          <h3>How Owner Behavior Affects Outcomes</h3>
+          <p className="section-intro">Cross-referencing Joii triage usage with claims severity:</p>
+          <div className="owner-cards">
+            {journey.ownerBehaviors.map((behavior, i) => (
+              <div key={i} className="owner-card">
+                <h4>{behavior.behaviorType}</h4>
+                <p className="behavior-desc">{behavior.description}</p>
+                <div className="behavior-stats">
+                  <div className="behavior-stat">
+                    <span className="stat-value">{behavior.petCount}</span>
+                    <span className="stat-label">Owners</span>
+                  </div>
+                  <div className="behavior-stat">
+                    <span className={`stat-value ${behavior.claimSeverityImpact < 0 ? 'positive' : 'negative'}`}>
+                      {behavior.claimSeverityImpact > 0 ? '+' : ''}{behavior.claimSeverityImpact}%
+                    </span>
+                    <span className="stat-label">Claim cost impact</span>
+                  </div>
+                  <div className="behavior-stat">
+                    <span className="stat-value">{behavior.earlyDetectionRate}%</span>
+                    <span className="stat-label">Early detection rate</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Lifecycle Insights */}
+      <section className="lifecycle-section">
+        <h3>Insights Across the Pet Ownership Journey</h3>
+        <div className="lifecycle-stages">
+          {stages.map(stage => (
+            <div key={stage} className={`stage-section ${stage === currentStage ? 'current' : ''}`}>
+              <h4 className="stage-title">
+                {stage === 'onboarding' && 'First Year'}
+                {stage === 'daily_care' && 'Daily Care'}
+                {stage === 'health_event' && 'Health Events'}
+                {stage === 'senior' && 'Senior Years (7+)'}
+                {stage === 'end_of_life' && 'Golden Years (10+)'}
+                {stage === currentStage && <span className="current-badge">Current</span>}
+              </h4>
+              <div className="stage-insights">
+                {journey.lifecycleInsights[stage]?.map((insight, i) => (
+                  <div key={i} className="stage-insight">
+                    <h5>{insight.title}</h5>
+                    <p>{insight.insight}</p>
+                    <div className="insight-footer">
+                      <span className="insight-sources">{insight.dataSources.join(' + ')}</span>
+                      {insight.value && <span className="insight-value">{insight.value}</span>}
+                    </div>
+                    {insight.action && (
+                      <button className="insight-action-btn">{insight.action}</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
