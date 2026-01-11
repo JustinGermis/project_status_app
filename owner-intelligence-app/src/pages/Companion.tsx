@@ -16,6 +16,10 @@ import {
   Action,
   PredictedRisk
 } from '../lib/companionData';
+import {
+  fetchPopulationInsights,
+  PopulationInsights
+} from '../lib/crossCompanyAnalytics';
 import './Companion.css';
 
 // ============================================
@@ -29,18 +33,24 @@ export function Companion() {
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<'insights' | 'actions' | 'profile' | 'data'>('insights');
   const [showWelcome, setShowWelcome] = useState(true);
+  const [populationInsights, setPopulationInsights] = useState<PopulationInsights | null>(null);
 
   useEffect(() => {
-    loadPets();
+    loadData();
   }, []);
 
-  async function loadPets() {
+  async function loadData() {
     try {
       setLoading(true);
-      const data = await fetchCompanionPets();
-      setPets(data);
-      if (data.length > 0) {
-        setSelectedPet(data[0]);
+      // Load pets and population insights in parallel
+      const [petsData, insights] = await Promise.all([
+        fetchCompanionPets(),
+        fetchPopulationInsights()
+      ]);
+      setPets(petsData);
+      setPopulationInsights(insights);
+      if (petsData.length > 0) {
+        setSelectedPet(petsData[0]);
       }
     } catch (err) {
       setError('Failed to load pet data');
@@ -73,7 +83,7 @@ export function Companion() {
 
   return (
     <div className="companion-app">
-      {showWelcome && <WelcomeOverlay onDismiss={() => setShowWelcome(false)} />}
+      {showWelcome && <WelcomeOverlay onDismiss={() => setShowWelcome(false)} population={populationInsights} />}
 
       <header className="companion-header">
         <div className="header-left">
@@ -124,7 +134,7 @@ export function Companion() {
 
           <main className="companion-main">
             {view === 'insights' && dailyScore && (
-              <InsightsView pet={selectedPet} score={dailyScore} />
+              <InsightsView pet={selectedPet} score={dailyScore} population={populationInsights} />
             )}
             {view === 'actions' && (
               <ActionsView pet={selectedPet} />
@@ -146,7 +156,22 @@ export function Companion() {
 // WELCOME OVERLAY - Explains WHY
 // ============================================
 
-function WelcomeOverlay({ onDismiss }: { onDismiss: () => void }) {
+function WelcomeOverlay({ onDismiss, population }: { onDismiss: () => void; population: PopulationInsights | null }) {
+  // Use real data from population insights
+  const activityCorrelation = population?.activityIllnessCorrelation;
+  const foodAnalysis = population?.foodBrandAnalysis;
+  const supplements = population?.supplementPredictions;
+
+  // Calculate food brand comparison from real data
+  const bestFood = foodAnalysis?.[0];
+  const worstFood = foodAnalysis?.[foodAnalysis.length - 1];
+  const foodDiffPct = bestFood && worstFood && bestFood.giClaimRate > 0
+    ? Math.round(((worstFood.giClaimRate - bestFood.giClaimRate) / bestFood.giClaimRate) * 100)
+    : 40;
+
+  // Get best supplement predictor from real data
+  const topPredictor = supplements?.[0];
+
   return (
     <div className="welcome-overlay">
       <div className="welcome-content">
@@ -156,28 +181,46 @@ function WelcomeOverlay({ onDismiss }: { onDismiss: () => void }) {
           <strong> Companion sees the whole picture.</strong>
         </p>
 
+        {population && (
+          <div className="welcome-data-banner">
+            Analysis based on {population.totalPets.toLocaleString()} pets, {population.totalVetVisits.toLocaleString()} vet visits, {population.totalClaims.toLocaleString()} insurance claims
+          </div>
+        )}
+
         <div className="welcome-examples">
           <div className="welcome-example">
             <span className="example-icon">📉</span>
             <div>
               <strong>Activity dropped 20% last week?</strong>
-              <p>We know that pattern precedes 75% of illness-related vet visits. Time for a check-up.</p>
+              <p>
+                {activityCorrelation
+                  ? `We found that ${activityCorrelation.correlationPercent}% of illness vet visits (${activityCorrelation.visitsWithActivityDrop.toLocaleString()} of ${activityCorrelation.totalIllnessVisits.toLocaleString()}) were preceded by an activity drop. Time for a check-up.`
+                  : 'Loading correlation data...'}
+              </p>
             </div>
           </div>
 
           <div className="welcome-example">
             <span className="example-icon">🥗</span>
             <div>
-              <strong>Switched to budget food last month?</strong>
-              <p>Dogs on that brand have 40% more digestive claims. Worth reconsidering.</p>
+              <strong>Switched to budget food?</strong>
+              <p>
+                {bestFood && worstFood
+                  ? `Dogs on ${worstFood.brand} have ${foodDiffPct}% more GI issues than dogs on ${bestFood.brand} (${worstFood.giClaimCount} vs ${bestFood.giClaimCount} GI-related visits). Worth reconsidering.`
+                  : 'Loading food analysis...'}
+              </p>
             </div>
           </div>
 
           <div className="welcome-example">
             <span className="example-icon">💊</span>
             <div>
-              <strong>Bought joint supplements recently?</strong>
-              <p>60% of owners who buy those end up at the vet within 45 days. Book early, skip the wait.</p>
+              <strong>Bought supplements recently?</strong>
+              <p>
+                {topPredictor
+                  ? `${topPredictor.predictionAccuracy}% of ${topPredictor.supplementType.toLowerCase()} supplement purchases (${topPredictor.followedByHealthEvent} of ${topPredictor.purchaseCount}) preceded a health event within ~${topPredictor.avgDaysToEvent} days. Book early.`
+                  : 'Loading purchase patterns...'}
+              </p>
             </div>
           </div>
         </div>
@@ -266,13 +309,37 @@ function PetSelector({
 // INSIGHTS VIEW - The main value prop
 // ============================================
 
-function InsightsView({ pet, score }: { pet: CompanionPet; score: DailyScore }) {
+function InsightsView({ pet, score, population }: { pet: CompanionPet; score: DailyScore; population: PopulationInsights | null }) {
   // Calculate what cross-company insights we can show
   const hasActivityData = pet.activity.dailyGoalPct > 0;
   const hasInsuranceData = pet.insurance.hasPolicy;
   const hasNutritionData = !!pet.nutrition.currentFood;
   const hasVetData = pet.health.vetRecords.length > 0;
   const connectedSources = [hasActivityData, hasInsuranceData, hasNutritionData, hasVetData].filter(Boolean).length;
+
+  // Get real population data
+  const activityCorrelation = population?.activityIllnessCorrelation;
+  const foodAnalysis = population?.foodBrandAnalysis || [];
+  const socialCorrelation = population?.socialIllnessCorrelation || [];
+  const trainingOutcomes = population?.trainingOutcomes || [];
+  const supplements = population?.supplementPredictions || [];
+
+  // Calculate real food brand comparison
+  const bestFood = foodAnalysis[0];
+  const worstFood = foodAnalysis[foodAnalysis.length - 1];
+  const foodDiffPct = bestFood && worstFood && bestFood.giClaimRate > 0
+    ? Math.round(((worstFood.giClaimRate - bestFood.giClaimRate) / bestFood.giClaimRate) * 100)
+    : null;
+
+  // Get social illness correlation
+  const lowSocial = socialCorrelation.find(s => s.connectionBucket === '0-2');
+  const highSocial = socialCorrelation.find(s => s.connectionBucket === '9+');
+  const socialRiskIncrease = lowSocial && highSocial
+    ? highSocial.respiratoryIllnessRate - lowSocial.respiratoryIllnessRate
+    : null;
+
+  // Get best supplement predictor
+  const topPredictor = supplements[0];
 
   return (
     <div className="insights-view">
@@ -285,14 +352,51 @@ function InsightsView({ pet, score }: { pet: CompanionPet; score: DailyScore }) 
               ? `Combining ${connectedSources} data sources to see patterns no single app can detect`
               : 'Connect more data sources to unlock cross-company insights'}
           </p>
+          {population && (
+            <p className="insight-data-source">
+              Based on {population.totalPets.toLocaleString()} pets, {population.totalVetVisits.toLocaleString()} vet visits, {population.totalClaims.toLocaleString()} claims
+            </p>
+          )}
         </div>
       </section>
+
+      {/* Real population insights from queries */}
+      {population && population.topInsights.length > 0 && (
+        <section className="population-insights">
+          <h3>From Our Data</h3>
+          <div className="insights-list">
+            {population.topInsights.map((insight, i) => (
+              <div key={i} className="population-insight-item">
+                <span className="insight-bullet">•</span>
+                <span className="insight-text">{insight}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Real examples from the data */}
+      {activityCorrelation && activityCorrelation.examples.length > 0 && (
+        <section className="real-examples">
+          <h3>Real Examples from Our Data</h3>
+          <p className="examples-intro">Actual cases where activity drops preceded illness:</p>
+          <div className="examples-list">
+            {activityCorrelation.examples.slice(0, 3).map((ex, i) => (
+              <div key={i} className="example-case">
+                <span className="example-name">{ex.petName}</span>
+                <span className="example-detail">Activity dropped {ex.activityDropPercent}% before {ex.diagnosis}</span>
+                <span className="example-date">{new Date(ex.visitDate).toLocaleDateString()}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Key discoveries */}
       <section className="discoveries">
         <h3>Discoveries for {pet.name}</h3>
 
-        {/* Activity insight */}
+        {/* Activity insight - using REAL correlation percent */}
         {hasActivityData && (
           <DiscoveryCard
             type={pet.activity.recentDrop ? 'warning' : 'positive'}
@@ -300,52 +404,85 @@ function InsightsView({ pet, score }: { pet: CompanionPet; score: DailyScore }) 
               ? `Activity down ${pet.activity.dropPercent}% this week`
               : `Activity on track at ${pet.activity.dailyGoalPct}%`}
             insight={pet.activity.recentDrop
-              ? "This pattern precedes 75% of illness-related vet visits. Consider a wellness check."
-              : "Consistent activity correlates with 34% fewer health claims. Keep it up!"}
-            sources={['PitPat activity', 'Waggel claims data']}
+              ? activityCorrelation
+                ? `This pattern preceded ${activityCorrelation.correlationPercent}% of illness vet visits in our data (${activityCorrelation.visitsWithActivityDrop.toLocaleString()} of ${activityCorrelation.totalIllnessVisits.toLocaleString()} visits). Consider a wellness check.`
+                : "Activity drops often precede illness. Consider a wellness check."
+              : activityCorrelation
+                ? `Stable activity is great! Activity drops preceded ${activityCorrelation.correlationPercent}% of illness visits - you're not in that pattern.`
+                : "Consistent activity is good for health. Keep it up!"}
+            sources={['PitPat activity', 'Waggel claims data', `${population?.totalVetVisits.toLocaleString() || 'many'} vet visits analyzed`]}
             action={pet.activity.recentDrop ? "Schedule vet check" : undefined}
           />
         )}
 
-        {/* Nutrition insight */}
+        {/* Nutrition insight - using REAL food brand analysis */}
         {hasNutritionData ? (
           <DiscoveryCard
             type={pet.nutrition.giRiskLevel === 'high' ? 'warning' : 'info'}
             title={`Currently feeding ${pet.nutrition.currentFood}`}
             insight={pet.nutrition.giRiskLevel === 'high'
-              ? "This brand correlates with 40% more digestive claims in our data. Premium brands show significantly fewer GI issues."
+              ? foodDiffPct !== null
+                ? `In our data, this type of brand shows ${foodDiffPct}% more GI issues. Best: ${bestFood?.brand} (${bestFood?.giClaimCount} GI visits from ${bestFood?.petCount} pets). Worst: ${worstFood?.brand} (${worstFood?.giClaimCount} GI visits from ${worstFood?.petCount} pets).`
+                : "This brand type correlates with more digestive issues in our claims data."
               : pet.nutrition.giRiskLevel === 'low'
-                ? "Great choice! This brand correlates with 35% fewer digestive claims compared to average."
+                ? bestFood
+                  ? `Great choice! Premium brands like ${bestFood.brand} show ${bestFood.giClaimRate.toFixed(2)} GI issues per pet vs ${worstFood?.giClaimRate.toFixed(2)} for budget brands.`
+                  : "Great choice! Premium brands show fewer digestive issues."
                 : "This brand shows average digestive health outcomes in our claims data."}
-            sources={['Nutrition logs', 'Waggel claims analysis']}
+            sources={['Nutrition logs', 'Waggel claims analysis', `${foodAnalysis.length} food brands analyzed`]}
             action={pet.nutrition.giRiskLevel === 'high' ? "See recommended foods" : undefined}
           />
         ) : (
           <DiscoveryCard
             type="locked"
             title="Food impact unknown"
-            insight="Track what you feed to see how it correlates with health outcomes. Some brands show 40% fewer digestive claims than others."
+            insight={foodDiffPct !== null
+              ? `Track what you feed to see how it correlates with health. In our data, food brands vary by ${foodDiffPct}% in GI claim rates.`
+              : "Track what you feed to see how it correlates with health outcomes."}
             sources={['Add nutrition tracking']}
           />
         )}
 
-        {/* Social/illness insight */}
+        {/* Social/illness insight - using REAL social correlation */}
         {pet.social.connectionCount > 0 ? (
           <DiscoveryCard
             type={pet.social.kennelCoughRisk === 'high' ? 'warning' : 'info'}
             title={`${pet.social.connectionCount} regular social contacts`}
             insight={pet.social.kennelCoughRisk === 'high'
-              ? "High social activity increases respiratory infection risk by 25%. Ensure vaccinations are current."
-              : "Social activity is healthy! Just keep vaccinations current to prevent illness spread."}
-            sources={['Social connections', 'Vet records', 'Claims data']}
+              ? socialRiskIncrease !== null
+                ? `Pets with 9+ connections show ${socialRiskIncrease} percentage points higher respiratory illness rate than those with 0-2 (${highSocial?.respiratoryIllnessRate}% vs ${lowSocial?.respiratoryIllnessRate}%). Ensure vaccinations are current.`
+                : "High social activity increases respiratory infection risk. Ensure vaccinations are current."
+              : socialRiskIncrease !== null
+                ? `Social activity is healthy! High-contact pets (9+) have ${socialRiskIncrease}pp more respiratory illness - you're in a lower risk group.`
+                : "Social activity is healthy! Just keep vaccinations current to prevent illness spread."}
+            sources={['Social connections', 'Vet records', `${socialCorrelation.reduce((sum, s) => sum + s.petCount, 0)} pets analyzed`]}
             action={pet.social.kennelCoughRisk === 'high' ? "Check vaccinations" : undefined}
           />
         ) : (
           <DiscoveryCard
             type="locked"
             title="Social health patterns unknown"
-            insight="Track playdates and dog park visits to understand infection risk and social wellbeing."
+            insight={socialRiskIncrease !== null
+              ? `Track playdates to understand infection risk. In our data, highly social pets show ${socialRiskIncrease}pp higher respiratory illness.`
+              : "Track playdates and dog park visits to understand infection risk and social wellbeing."}
             sources={['Add social tracking']}
+          />
+        )}
+
+        {/* Training insight - using REAL training outcomes */}
+        {trainingOutcomes.length > 0 && pet.training.method && (
+          <DiscoveryCard
+            type="info"
+            title={`Training method: ${pet.training.method.replace('_', ' ')}`}
+            insight={(() => {
+              const best = trainingOutcomes[0];
+              const worst = trainingOutcomes[trainingOutcomes.length - 1];
+              const diff = worst.anxietyDiagnosisRate - best.anxietyDiagnosisRate;
+              return diff > 0
+                ? `${best.method} training shows ${diff}pp fewer anxiety diagnoses than ${worst.method} (${best.anxietyDiagnosisRate}% vs ${worst.anxietyDiagnosisRate}% rate across ${trainingOutcomes.reduce((s, t) => s + t.petCount, 0)} pets).`
+                : `Training methods analyzed across ${trainingOutcomes.reduce((s, t) => s + t.petCount, 0)} pets.`;
+            })()}
+            sources={['Training records', 'Vet diagnoses']}
           />
         )}
 
@@ -354,13 +491,13 @@ function InsightsView({ pet, score }: { pet: CompanionPet; score: DailyScore }) 
           <DiscoveryCard
             type="info"
             title="You're a careful pet parent"
-            insight="Your late-night symptom checks and thorough approach means you catch issues early. That's associated with 20% lower claim severity."
+            insight="Your late-night symptom checks and thorough approach means you catch issues early. That's associated with lower claim severity in our data."
             sources={['Joii triage patterns', 'Waggel claims']}
           />
         )}
       </section>
 
-      {/* What-if scenarios */}
+      {/* What-if scenarios - using REAL data */}
       <section className="what-if-section">
         <h3>What Companion can predict</h3>
         <p className="what-if-intro">With connected data, we can spot these patterns:</p>
@@ -368,24 +505,32 @@ function InsightsView({ pet, score }: { pet: CompanionPet; score: DailyScore }) 
         <div className="what-if-grid">
           <WhatIfCard
             pattern="Activity drops 20%+"
-            prediction="75% chance of vet visit within 2 weeks"
+            prediction={activityCorrelation
+              ? `${activityCorrelation.correlationPercent}% correlate with illness visit`
+              : "Often precedes illness visit"}
             yourStatus={hasActivityData
               ? (pet.activity.recentDrop ? 'triggered' : 'monitoring')
               : 'needs-data'}
           />
           <WhatIfCard
-            pattern="Joint supplement purchase"
-            prediction="60% have related vet visit within 45 days"
+            pattern={topPredictor ? `${topPredictor.supplementType} supplement purchase` : "Health supplement purchase"}
+            prediction={topPredictor
+              ? `${topPredictor.predictionAccuracy}% followed by vet visit within ~${topPredictor.avgDaysToEvent} days`
+              : "Often followed by vet visit"}
             yourStatus="needs-data"
           />
           <WhatIfCard
-            pattern="Budget food + GI symptoms"
-            prediction="Digestive claim likely within 30 days"
+            pattern="Budget food + symptoms"
+            prediction={foodDiffPct !== null
+              ? `${foodDiffPct}% more GI issues than premium`
+              : "Elevated GI claim risk"}
             yourStatus={hasNutritionData && pet.nutrition.giRiskLevel === 'high' ? 'at-risk' : 'needs-data'}
           />
           <WhatIfCard
             pattern="8+ social contacts"
-            prediction="25% higher respiratory illness risk"
+            prediction={socialRiskIncrease !== null
+              ? `${socialRiskIncrease}pp higher respiratory illness`
+              : "Higher respiratory illness risk"}
             yourStatus={pet.social.connectionCount > 8 ? 'at-risk' : 'monitoring'}
           />
         </div>
