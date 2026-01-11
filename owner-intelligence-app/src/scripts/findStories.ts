@@ -80,7 +80,7 @@ async function findHumanStories() {
     .select('pet_id, claim_amount, status, incident_date, claim_date');
 
   const { data: petOwners } = await supabase
-    .from('pitpat_pets')
+    .from('pitpat_dogs')
     .select('pet_id, owner_email');
 
   if (activity && claims && petOwners) {

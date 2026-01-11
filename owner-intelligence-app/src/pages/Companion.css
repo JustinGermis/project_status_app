@@ -200,31 +200,100 @@
    PET SELECTOR
    ============================================ */
 
-.pet-selector {
-  display: flex;
-  gap: 0.5rem;
+.pet-selector-container {
+  position: relative;
 }
 
-.pet-chip {
+.pet-selector-trigger {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   border: 2px solid #e2e8f0;
   border-radius: 2rem;
-  background: white;
+  background: #0f172a;
+  color: white;
   cursor: pointer;
   transition: all 0.2s;
 }
 
-.pet-chip:hover {
-  border-color: #94a3b8;
+.pet-selector-trigger:hover {
+  background: #1e293b;
 }
 
-.pet-chip.selected {
-  border-color: #0f172a;
-  background: #0f172a;
-  color: white;
+.dropdown-arrow {
+  font-size: 0.7rem;
+  margin-left: 0.25rem;
+}
+
+.pet-dropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: 280px;
+  background: white;
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  overflow: hidden;
+}
+
+.pet-search {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.pet-search:focus {
+  background: #f8fafc;
+}
+
+.pet-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.pet-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: none;
+  background: white;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.pet-option:hover {
+  background: #f1f5f9;
+}
+
+.pet-option.selected {
+  background: #e0f2fe;
+}
+
+.pet-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.pet-breed {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.no-results,
+.search-hint {
+  padding: 1rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.85rem;
 }
 
 .pet-avatar {
@@ -237,9 +306,10 @@
   justify-content: center;
   font-weight: 600;
   font-size: 0.85rem;
+  flex-shrink: 0;
 }
 
-.pet-chip.selected .pet-avatar {
+.pet-selector-trigger .pet-avatar {
   background: white;
   color: #0f172a;
 }

@@ -353,7 +353,7 @@ VITE_SUPABASE_ANON_KEY=your-anon-key-here`}
         <details>
           <summary>Debug information</summary>
           <p>Check the browser console for more details.</p>
-          <p>Tables required: pitpat_pets, pitpat_daily_summaries, waggel_pets, waggel_policies, waggel_claims, joii_ai_triage_sessions, plus _extra tables</p>
+          <p>Tables required: pitpat_dogs, pitpat_daily_summaries, waggel_pets, waggel_policies, waggel_claims, joii_ai_triage_sessions, plus _extra tables</p>
         </details>
       </div>
     </div>
@@ -373,21 +373,65 @@ function PetSelector({
   selected: CompanionPet | null;
   onSelect: (pet: CompanionPet) => void;
 }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const filteredPets = pets.filter(pet =>
+    pet.name.toLowerCase().includes(search.toLowerCase()) ||
+    pet.breed?.toLowerCase().includes(search.toLowerCase())
+  ).slice(0, 10);
+
   return (
-    <div className="pet-selector">
-      {pets.map(pet => (
-        <button
-          key={pet.id}
-          className={`pet-chip ${selected?.id === pet.id ? 'selected' : ''}`}
-          onClick={() => onSelect(pet)}
-        >
-          <span className="pet-avatar">{pet.name[0]}</span>
-          <span className="pet-name">{pet.name}</span>
-          {pet.actions.filter(a => a.priority === 'urgent').length > 0 && (
-            <span className="pet-alert">!</span>
-          )}
-        </button>
-      ))}
+    <div className="pet-selector-container">
+      <button
+        className="pet-selector-trigger"
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <span className="pet-avatar">{selected?.name[0] || '?'}</span>
+        <span className="pet-name">{selected?.name || 'Select pet'}</span>
+        <span className="dropdown-arrow">{isOpen ? '▲' : '▼'}</span>
+      </button>
+
+      {isOpen && (
+        <div className="pet-dropdown">
+          <input
+            type="text"
+            className="pet-search"
+            placeholder="Search pets..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            autoFocus
+          />
+          <div className="pet-list">
+            {filteredPets.map(pet => (
+              <button
+                key={pet.id}
+                className={`pet-option ${selected?.id === pet.id ? 'selected' : ''}`}
+                onClick={() => {
+                  onSelect(pet);
+                  setIsOpen(false);
+                  setSearch('');
+                }}
+              >
+                <span className="pet-avatar">{pet.name[0]}</span>
+                <div className="pet-info">
+                  <span className="pet-name">{pet.name}</span>
+                  <span className="pet-breed">{pet.breed || 'Mixed Breed'}</span>
+                </div>
+                {pet.actions.filter(a => a.priority === 'urgent').length > 0 && (
+                  <span className="pet-alert">!</span>
+                )}
+              </button>
+            ))}
+            {filteredPets.length === 0 && (
+              <p className="no-results">No pets found</p>
+            )}
+            {pets.length > 10 && !search && (
+              <p className="search-hint">Type to search {pets.length} pets</p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

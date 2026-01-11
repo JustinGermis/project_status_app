@@ -153,11 +153,42 @@ export interface PredictedRisk {
 // DATA FETCHING
 // ============================================
 
+// Fetch activity data in batches to work around Supabase's 1000-row default limit
+async function fetchActivityDataInBatches(petIds: string[]): Promise<any[]> {
+  if (petIds.length === 0) return [];
+
+  // Split pet IDs into batches of 50 to ensure we get all activity per pet
+  const batchSize = 50;
+  const batches: string[][] = [];
+  for (let i = 0; i < petIds.length; i += batchSize) {
+    batches.push(petIds.slice(i, i + batchSize));
+  }
+
+  // Fetch activity for each batch in parallel
+  const batchResults = await Promise.all(
+    batches.map(batch =>
+      supabase
+        .from('pitpat_daily_summaries')
+        .select('*')
+        .in('dog_id', batch)
+        .order('date', { ascending: false })
+        .limit(1000)
+    )
+  );
+
+  // Combine all results
+  return batchResults.flatMap(r => r.data || []);
+}
+
 export async function fetchCompanionPets(ownerEmail?: string): Promise<CompanionPet[]> {
-  // Fetch all data in parallel
+  // First fetch pets to get their IDs
+  const { data: pitpatPets } = await supabase.from('pitpat_dogs').select('*').limit(500);
+  const petIds = (pitpatPets || []).map(p => p.dog_id).filter(Boolean);
+
+  // Now fetch all other data in parallel, filtering activity by pet IDs
   const queries = [
-    supabase.from('pitpat_pets').select('*').limit(500),
-    supabase.from('pitpat_daily_summaries').select('*').order('date', { ascending: false }).limit(5000),
+    // Fetch activity data in batches to work around Supabase 1000-row limit
+    fetchActivityDataInBatches(petIds),
     supabase.from('waggel_pets').select('*').limit(500),
     supabase.from('waggel_policies').select('*').limit(500),
     supabase.from('waggel_claims').select('*').limit(1000),
@@ -174,9 +205,9 @@ export async function fetchCompanionPets(ownerEmail?: string): Promise<Companion
   const results = await Promise.all(queries);
 
   const [
-    pitpatPets, pitpatActivity, waggelPets, waggelPolicies, waggelClaims,
+    pitpatActivity, waggelPets, waggelPolicies, waggelClaims,
     joiiTriages, lineage, vetRecords, purchases, nutrition, training, social, vaccinations
-  ] = results.map(r => r.data || []);
+  ] = results.map(r => Array.isArray(r) ? r : (r.data || []));
 
   // Build lookup maps
   const activityByPet = groupBy(pitpatActivity, 'dog_id');
@@ -194,12 +225,12 @@ export async function fetchCompanionPets(ownerEmail?: string): Promise<Companion
   // Build unified pet profiles
   const pets: CompanionPet[] = [];
 
-  for (const pet of pitpatPets) {
+  for (const pet of (pitpatPets || [])) {
     if (ownerEmail && pet.owner_email?.toLowerCase() !== ownerEmail.toLowerCase()) {
       continue;
     }
 
-    const petId = pet.pet_id;
+    const petId = pet.dog_id; // pitpat_dogs uses dog_id, not pet_id
     const activity = activityByPet[petId] || [];
     const vetRecs = vetByPet[petId] || [];
     const petPurchases = purchasesByPet[petId] || [];

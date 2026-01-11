@@ -85,7 +85,7 @@ export async function fetchPopulationInsights(): Promise<PopulationInsights> {
     supabase.from('social_connections_extra').select('*'),
     supabase.from('training_extra').select('*'),
     supabase.from('waggel_claims').select('*'),
-    supabase.from('pitpat_pets').select('*')
+    supabase.from('pitpat_dogs').select('*')
   ]);
 
   const nutrition = nutritionResult.data || [];
@@ -489,7 +489,7 @@ export async function fetchPetSpecificInsights(petId: string): Promise<PetSpecif
     purchasesResult,
     vetRecordsResult
   ] = await Promise.all([
-    supabase.from('pitpat_pets').select('*').eq('pet_id', petId).single(),
+    supabase.from('pitpat_dogs').select('*').eq('pet_id', petId).single(),
     supabase.from('nutrition_extra').select('*').eq('pet_id', petId).order('date', { ascending: false }).limit(30),
     supabase.from('pitpat_daily_summaries').select('*').eq('dog_id', petId).order('date', { ascending: false }).limit(21),
     supabase.from('social_connections_extra').select('*').eq('pet_id', petId),
@@ -675,7 +675,7 @@ export async function fetchJourneyInsights(): Promise<JourneyInsights> {
     activityResult,
     vaccinationsResult
   ] = await Promise.all([
-    supabase.from('pitpat_pets').select('*'),
+    supabase.from('pitpat_dogs').select('*'),
     supabase.from('waggel_claims').select('*'),
     supabase.from('vet_records_extra').select('*'),
     supabase.from('breeder_lineage_extra').select('*'),
