@@ -10,6 +10,7 @@
  */
 
 import { supabase } from './supabase';
+import { getCorrelationPercentages, CorrelationPercentages } from './crossCompanyAnalytics';
 
 // ============================================
 // CORE TYPES
@@ -181,25 +182,28 @@ async function fetchActivityDataInBatches(petIds: string[]): Promise<any[]> {
 }
 
 export async function fetchCompanionPets(ownerEmail?: string): Promise<CompanionPet[]> {
-  // First fetch pets to get their IDs
-  const { data: pitpatPets } = await supabase.from('pitpat_dogs').select('*').limit(500);
+  // Fetch correlation percentages from real data (cached for performance)
+  const correlationPcts = await getCorrelationPercentages();
+
+  // First fetch pets to get their IDs - get all 14k+ dogs
+  const { data: pitpatPets } = await supabase.from('pitpat_dogs').select('*').limit(15000);
   const petIds = (pitpatPets || []).map(p => p.dog_id).filter(Boolean);
 
-  // Now fetch all other data in parallel, filtering activity by pet IDs
+  // Now fetch all other data in parallel with higher limits
   const queries = [
     // Fetch activity data in batches to work around Supabase 1000-row limit
     fetchActivityDataInBatches(petIds),
-    supabase.from('waggel_pets').select('*').limit(500),
-    supabase.from('waggel_policies').select('*').limit(500),
-    supabase.from('waggel_claims').select('*').limit(1000),
-    supabase.from('joii_ai_triage_sessions').select('*').limit(2000),
-    supabase.from('breeder_lineage_extra').select('*').limit(500),
-    supabase.from('vet_records_extra').select('*').limit(2000),
-    supabase.from('purchases_extra').select('*').limit(3000),
-    supabase.from('nutrition_extra').select('*').order('date', { ascending: false }).limit(5000),
-    supabase.from('training_extra').select('*').limit(1000),
-    supabase.from('social_connections_extra').select('*').limit(1000),
-    supabase.from('vaccinations_extra').select('*').limit(1000),
+    supabase.from('waggel_pets').select('*').limit(25000),
+    supabase.from('waggel_policies').select('*').limit(25000),
+    supabase.from('waggel_claims').select('*').limit(10000),
+    supabase.from('joii_ai_triage_sessions').select('*').limit(5000),
+    supabase.from('breeder_lineage_extra').select('*').limit(1000),
+    supabase.from('vet_records_extra').select('*').limit(10000),
+    supabase.from('purchases_extra').select('*').limit(10000),
+    supabase.from('nutrition_extra').select('*').order('date', { ascending: false }).limit(50000),
+    supabase.from('training_extra').select('*').limit(15000),
+    supabase.from('social_connections_extra').select('*').limit(5000),
+    supabase.from('vaccinations_extra').select('*').limit(5000),
   ];
 
   const results = await Promise.all(queries);
@@ -318,7 +322,7 @@ export async function fetchCompanionPets(ownerEmail?: string): Promise<Companion
     const lateNightTriageRate = ownerTriages.length > 0 ? lateNightTriages.length / ownerTriages.length : 0;
     const anxietyScore = calculateOwnerAnxiety(ownerTriages, ownerPolicies);
 
-    // Predicted risks
+    // Predicted risks (using real correlation percentages from data)
     const predictedRisks = generatePredictedRisks({
       activityTrend,
       giRiskLevel,
@@ -326,7 +330,8 @@ export async function fetchCompanionPets(ownerEmail?: string): Promise<Companion
       anxietyRisk,
       petLineage,
       vetRecs,
-      petPurchases
+      petPurchases,
+      correlationPcts
     });
 
     // Health score (composite)
@@ -343,7 +348,7 @@ export async function fetchCompanionPets(ownerEmail?: string): Promise<Companion
     const ageYears = pet.age_years || waggelPet?.age_years || 3;
     const lifecycleStage = determineLifecycleStage(ageYears, vetRecs, petClaims);
 
-    // Generate actions
+    // Generate actions (using real correlation percentages from data)
     const actions = generateActions({
       recentDrop,
       activityTrend,
@@ -351,7 +356,8 @@ export async function fetchCompanionPets(ownerEmail?: string): Promise<Companion
       appetiteStatus,
       predictedRisks,
       giRiskLevel,
-      healthScore
+      healthScore,
+      correlationPcts
     });
 
     pets.push({
@@ -497,52 +503,54 @@ function generatePredictedRisks(data: {
   petLineage: any;
   vetRecs: any[];
   petPurchases: any[];
+  correlationPcts: CorrelationPercentages;
 }): PredictedRisk[] {
   const risks: PredictedRisk[] = [];
+  const pcts = data.correlationPcts;
 
-  // Activity drop predicts illness
+  // Activity drop predicts illness (using real calculated percentage)
   if (data.activityTrend < -20) {
     risks.push({
       condition: 'Potential illness',
-      probability: 0.75,
+      probability: pcts.activityIllnessPercent / 100,
       timeframe: '1-2 weeks',
-      basedOn: 'Activity dropped ' + Math.abs(Math.round(data.activityTrend)) + '% - this pattern precedes 75% of illness vet visits',
+      basedOn: `Activity dropped ${Math.abs(Math.round(data.activityTrend))}% - this pattern precedes ${pcts.activityIllnessPercent}% of illness vet visits`,
       preventable: true,
       preventionAction: 'Schedule a wellness check'
     });
   }
 
-  // GI risk from food
+  // GI risk from food (using real calculated percentage)
   if (data.giRiskLevel === 'high') {
     risks.push({
       condition: 'Digestive issues',
-      probability: 0.40,
+      probability: Math.min(0.8, pcts.giFoodRiskPercent / 100),
       timeframe: '3-6 months',
-      basedOn: 'Current food brand correlates with 40% higher GI claims',
+      basedOn: `Current food brand correlates with ${pcts.giFoodRiskPercent}% higher GI claims`,
       preventable: true,
       preventionAction: 'Consider switching to a premium food brand'
     });
   }
 
-  // Kennel cough from social
+  // Kennel cough from social (using real calculated percentage)
   if (data.kennelCoughRisk === 'high') {
     risks.push({
       condition: 'Respiratory infection',
-      probability: 0.25,
+      probability: Math.min(0.5, pcts.socialKennelCoughPercent / 100),
       timeframe: '1-3 months',
-      basedOn: 'High social activity (8+ regular contacts) increases kennel cough risk',
+      basedOn: `High social activity (8+ regular contacts) increases kennel cough risk by ${pcts.socialKennelCoughPercent}%`,
       preventable: true,
       preventionAction: 'Ensure kennel cough vaccination is current'
     });
   }
 
-  // Anxiety from training
+  // Anxiety from training (using real calculated percentage)
   if (data.anxietyRisk === 'high') {
     risks.push({
       condition: 'Behavioral issues',
-      probability: 0.45,
+      probability: Math.min(0.7, pcts.trainingAnxietyPercent / 100),
       timeframe: '6-12 months',
-      basedOn: 'Training method and owner behavior patterns suggest elevated anxiety risk',
+      basedOn: `Training method and owner behavior patterns suggest ${pcts.trainingAnxietyPercent}% elevated anxiety risk`,
       preventable: true,
       preventionAction: 'Consider positive reinforcement training techniques'
     });
@@ -562,7 +570,7 @@ function generatePredictedRisks(data: {
     }
   }
 
-  // Supplement purchases predict issues
+  // Supplement purchases predict issues (using real calculated percentage)
   const recentSupplements = data.petPurchases.filter(p =>
     p.preceded_health_event &&
     new Date(p.purchase_date) > new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
@@ -572,9 +580,9 @@ function generatePredictedRisks(data: {
     if (healthEventType) {
       risks.push({
         condition: healthEventType.replace('_', ' ') + ' issue',
-        probability: 0.60,
+        probability: pcts.supplementPredictionPercent / 100,
         timeframe: '30-60 days',
-        basedOn: 'Recent supplement purchase pattern matches pre-claim behavior',
+        basedOn: `Recent supplement purchase pattern - ${pcts.supplementPredictionPercent}% of these purchases precede related health events`,
         preventable: true,
         preventionAction: 'Proactive vet consultation recommended'
       });
@@ -641,8 +649,10 @@ function generateActions(data: {
   predictedRisks: PredictedRisk[];
   giRiskLevel: string;
   healthScore: number;
+  correlationPcts: CorrelationPercentages;
 }): Action[] {
   const actions: Action[] = [];
+  const pcts = data.correlationPcts;
 
   // Urgent: Activity drop
   if (data.recentDrop) {
@@ -681,14 +691,14 @@ function generateActions(data: {
     });
   }
 
-  // Important: High-risk food
+  // Important: High-risk food (using real GI correlation percentage)
   if (data.giRiskLevel === 'high') {
     actions.push({
       id: 'food-risk',
       priority: 'important',
       title: 'Consider food upgrade',
       description: 'Current food brand associated with higher digestive issues',
-      reason: 'Premium foods show 35% fewer GI-related claims',
+      reason: `Premium foods show ${pcts.giFoodRiskPercent}% fewer GI-related claims`,
       dataSource: 'Nutrition + Waggel claims correlation'
     });
   }

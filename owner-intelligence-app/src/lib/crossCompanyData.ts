@@ -6,6 +6,49 @@
 import { supabase } from './supabase';
 
 // ============================================
+// PAGINATION HELPER
+// ============================================
+
+/**
+ * Fetch all rows from a table using pagination to bypass the 1000 row limit.
+ * Supabase/PostgREST has a default max of 1000 rows per request.
+ */
+async function fetchAllRows(
+  table: string,
+  columns: string = '*',
+  maxRows: number = 50000
+): Promise<any[]> {
+  const PAGE_SIZE = 1000;
+  let allData: any[] = [];
+  let offset = 0;
+  let hasMore = true;
+
+  while (hasMore && allData.length < maxRows) {
+    const { data, error } = await supabase
+      .from(table)
+      .select(columns)
+      .range(offset, offset + PAGE_SIZE - 1);
+
+    if (error) {
+      console.error(`Error fetching ${table}:`, error);
+      break;
+    }
+
+    if (!data || data.length === 0) {
+      hasMore = false;
+    } else {
+      allData = [...allData, ...data];
+      offset += PAGE_SIZE;
+      if (data.length < PAGE_SIZE) {
+        hasMore = false;
+      }
+    }
+  }
+
+  return allData;
+}
+
+// ============================================
 // TYPE DEFINITIONS
 // ============================================
 
@@ -113,44 +156,44 @@ interface BiscuitActivity {
  * Returns matched owners with data from all available sources
  */
 export async function fetchCrossCompanyData(): Promise<MatchedOwner[]> {
-  // Fetch all data in parallel
+  // Fetch all data in parallel using pagination to get full datasets
   const [
-    pitpatUsers,
-    pitpatDogs,
-    pitpatSummaries,
-    waggelCustomers,
-    waggelPets,
-    waggelPolicies,
-    waggelClaims,
-    joiiTriages,
-    _joiiConsultations,
-    biscuitActivities
+    pitpatUsersData,
+    pitpatDogsData,
+    pitpatSummariesData,
+    waggelCustomersData,
+    waggelPetsData,
+    waggelPoliciesData,
+    waggelClaimsData,
+    joiiTriagesData,
+    _joiiConsultationsData,
+    biscuitActivitiesData
   ] = await Promise.all([
-    supabase.from('pitpat_users').select('*').limit(1000),
-    supabase.from('pitpat_dogs').select('*').limit(2000),
-    supabase.from('pitpat_daily_summaries').select('*').limit(10000),
-    supabase.from('waggel_customers').select('*').limit(1000),
-    supabase.from('waggel_pets').select('*').limit(2000),
-    supabase.from('waggel_policies').select('*').limit(1000),
-    supabase.from('waggel_claims').select('*').limit(2000),
-    supabase.from('joii_ai_triage_sessions').select('*').limit(3000),
-    supabase.from('joii_consultations').select('*').limit(2000),
-    supabase.from('biscuit_activities').select('*').limit(5000)
+    fetchAllRows('pitpat_users', '*', 5000),
+    fetchAllRows('pitpat_dogs', '*', 15000),
+    fetchAllRows('pitpat_daily_summaries', '*', 50000),
+    fetchAllRows('waggel_customers', '*', 5000),
+    fetchAllRows('waggel_pets', '*', 25000),
+    fetchAllRows('waggel_policies', '*', 25000),
+    fetchAllRows('waggel_claims', '*', 10000),
+    fetchAllRows('joii_ai_triage_sessions', '*', 10000),
+    fetchAllRows('joii_consultations', '*', 10000),
+    fetchAllRows('biscuit_activities', '*', 20000)
   ]);
 
   // Build lookup maps
-  const pitpatUserMap = new Map<string, NonNullable<typeof pitpatUsers.data>[0]>();
-  const waggelCustomerMap = new Map<string, NonNullable<typeof waggelCustomers.data>[0]>();
+  const pitpatUserMap = new Map<string, any>();
+  const waggelCustomerMap = new Map<string, any>();
 
   // Index PitPat users by email
-  pitpatUsers.data?.forEach(user => {
+  pitpatUsersData.forEach(user => {
     if (user.email) {
       pitpatUserMap.set(user.email.toLowerCase(), user);
     }
   });
 
   // Index Waggel customers by email
-  waggelCustomers.data?.forEach(customer => {
+  waggelCustomersData.forEach(customer => {
     if (customer.email) {
       waggelCustomerMap.set(customer.email.toLowerCase(), customer);
     }
@@ -158,8 +201,8 @@ export async function fetchCrossCompanyData(): Promise<MatchedOwner[]> {
 
   // Find all unique emails across both systems
   const allEmails = new Set<string>();
-  pitpatUsers.data?.forEach(u => u.email && allEmails.add(u.email.toLowerCase()));
-  waggelCustomers.data?.forEach(c => c.email && allEmails.add(c.email.toLowerCase()));
+  pitpatUsersData.forEach(u => u.email && allEmails.add(u.email.toLowerCase()));
+  waggelCustomersData.forEach(c => c.email && allEmails.add(c.email.toLowerCase()));
 
   // Build matched owners
   const matchedOwners: MatchedOwner[] = [];
@@ -173,9 +216,9 @@ export async function fetchCrossCompanyData(): Promise<MatchedOwner[]> {
     // Match PitPat data
     const pitpatUser = pitpatUserMap.get(email);
     if (pitpatUser) {
-      const userDogs = pitpatDogs.data?.filter(d => d.user_id === pitpatUser.user_id) || [];
+      const userDogs = pitpatDogsData.filter(d => d.user_id === pitpatUser.user_id);
       const dogIds = new Set(userDogs.map(d => d.dog_id));
-      const summaries = pitpatSummaries.data?.filter(s => dogIds.has(s.dog_id)) || [];
+      const summaries = pitpatSummariesData.filter(s => dogIds.has(s.dog_id));
 
       const goalPcts = summaries.map(s => s.goal_percentage || 0).filter(p => p > 0);
       const avgGoalPct = goalPcts.length > 0
@@ -214,9 +257,9 @@ export async function fetchCrossCompanyData(): Promise<MatchedOwner[]> {
     // Match Waggel data
     const waggelCustomer = waggelCustomerMap.get(email);
     if (waggelCustomer) {
-      const customerPets = waggelPets.data?.filter(p => p.customer_id === waggelCustomer.customer_id) || [];
-      const customerPolicies = waggelPolicies.data?.filter(p => p.customer_id === waggelCustomer.customer_id) || [];
-      const customerClaims = waggelClaims.data?.filter(c => c.customer_id === waggelCustomer.customer_id) || [];
+      const customerPets = waggelPetsData.filter(p => p.customer_id === waggelCustomer.customer_id);
+      const customerPolicies = waggelPoliciesData.filter(p => p.customer_id === waggelCustomer.customer_id);
+      const customerClaims = waggelClaimsData.filter(c => c.customer_id === waggelCustomer.customer_id);
 
       const totalClaimAmount = customerClaims.reduce((sum, c) => sum + (parseFloat(c.settlement_amount) || 0), 0);
       const avgExcess = customerPolicies.length > 0
@@ -265,13 +308,13 @@ export async function fetchCrossCompanyData(): Promise<MatchedOwner[]> {
 
     if (ownerPetNames.size > 0) {
       // Find triages where pet name might match (simplified matching)
-      const matchedTriages = joiiTriages.data?.filter(t => {
+      const matchedTriages = joiiTriagesData.filter(t => {
         // Match by user_id if we have it, or by pet correlation
         return t.user_id && (
           owner.pitpat?.userId === t.user_id ||
           owner.waggel?.customerId === t.user_id
         );
-      }) || [];
+      });
 
       if (matchedTriages.length > 0) {
         const lateNightTriages = matchedTriages.filter(t => {
@@ -306,12 +349,12 @@ export async function fetchCrossCompanyData(): Promise<MatchedOwner[]> {
     }
 
     // Match Biscuit data
-    const matchedActivities = biscuitActivities.data?.filter(a => {
+    const matchedActivities = biscuitActivitiesData.filter(a => {
       return a.user_id && (
         owner.pitpat?.userId === a.user_id ||
         owner.waggel?.customerId === a.user_id
       );
-    }) || [];
+    });
 
     if (matchedActivities.length > 0) {
       const badWeatherWalks = matchedActivities.filter(a =>
