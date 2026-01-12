@@ -1,30 +1,38 @@
-/* Owner Intelligence Design System */
+/* Correlation Design System - Pet Intelligence Platform */
 
 :root {
-  /* Primary - Teal/Green */
-  --color-primary: #0D9488;
-  --color-primary-dark: #0F766E;
-  --color-primary-light: #CCFBF1;
-  --color-primary-hover: #14B8A6;
+  /* Primary - Deep Purple/Burgundy */
+  --color-primary: #E85A71;
+  --color-primary-dark: #C74760;
+  --color-primary-light: #FFE4E8;
+  --color-primary-hover: #FF6B82;
 
-  /* Neutrals */
-  --color-text: #1A1A1A;
-  --color-text-secondary: #4B5563;
-  --color-text-muted: #9CA3AF;
-  --color-background: #FFFFFF;
-  --color-surface: #F9FAFB;
-  --color-border: #E5E7EB;
-  --color-border-light: #F3F4F6;
+  /* Brand - Dark Purple Background */
+  --color-brand-dark: #1A0F1E;
+  --color-brand-purple: #2D1B36;
+  --color-brand-purple-light: #3D2A47;
+  --color-brand-accent: #E85A71;
+  --color-brand-coral: #FF7B89;
+
+  /* Neutrals - Adjusted for dark theme */
+  --color-text: #FFFFFF;
+  --color-text-secondary: #C4B5CD;
+  --color-text-muted: #8B7A94;
+  --color-background: #1A0F1E;
+  --color-surface: #2D1B36;
+  --color-surface-elevated: #3D2A47;
+  --color-border: #4D3A57;
+  --color-border-light: #3D2A47;
 
   /* Semantic - Status */
   --color-success: #10B981;
-  --color-success-light: #D1FAE5;
+  --color-success-light: rgba(16, 185, 129, 0.15);
   --color-warning: #F59E0B;
-  --color-warning-light: #FEF3C7;
+  --color-warning-light: rgba(245, 158, 11, 0.15);
   --color-danger: #EF4444;
-  --color-danger-light: #FEE2E2;
-  --color-info: #3B82F6;
-  --color-info-light: #DBEAFE;
+  --color-danger-light: rgba(239, 68, 68, 0.15);
+  --color-info: #8B5CF6;
+  --color-info-light: rgba(139, 92, 246, 0.15);
 
   /* Typography */
   --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
