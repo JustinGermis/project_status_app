@@ -69,7 +69,7 @@ export interface PopulationInsights {
 // ============================================
 
 export async function fetchPopulationInsights(): Promise<PopulationInsights> {
-  // Fetch all relevant data in parallel
+  // Fetch all relevant data in parallel with explicit limits to avoid Supabase 1000-row default
   const [
     nutritionResult,
     vetRecordsResult,
@@ -79,13 +79,13 @@ export async function fetchPopulationInsights(): Promise<PopulationInsights> {
     claimsResult,
     petsResult
   ] = await Promise.all([
-    supabase.from('nutrition_extra').select('*'),
-    supabase.from('vet_records_extra').select('*'),
-    supabase.from('purchases_extra').select('*'),
-    supabase.from('social_connections_extra').select('*'),
-    supabase.from('training_extra').select('*'),
-    supabase.from('waggel_claims').select('*'),
-    supabase.from('pitpat_dogs').select('*')
+    supabase.from('nutrition_extra').select('*').limit(10000),
+    supabase.from('vet_records_extra').select('*').limit(10000),
+    supabase.from('purchases_extra').select('*').limit(10000),
+    supabase.from('social_connections_extra').select('*').limit(5000),
+    supabase.from('training_extra').select('*').limit(5000),
+    supabase.from('waggel_claims').select('*').limit(5000),
+    supabase.from('pitpat_dogs').select('*').limit(1000)
   ]);
 
   const nutrition = nutritionResult.data || [];
@@ -210,8 +210,8 @@ function calculateActivityIllnessCorrelation(
   const illnessVisits = vetRecords.filter(v => v.visit_type === 'illness');
   const visitsWithDrop = illnessVisits.filter(v => v.pre_visit_activity_drop === true);
 
-  // Get example cases
-  const petMap = new Map(pets.map(p => [p.pet_id, p]));
+  // Get example cases - pitpat_dogs uses dog_id, not pet_id
+  const petMap = new Map(pets.map(p => [p.dog_id, p]));
   const examples = visitsWithDrop
     .filter(v => v.activity_drop_percent && v.activity_drop_percent > 10)
     .slice(0, 5)
@@ -675,14 +675,14 @@ export async function fetchJourneyInsights(): Promise<JourneyInsights> {
     activityResult,
     vaccinationsResult
   ] = await Promise.all([
-    supabase.from('pitpat_dogs').select('*'),
-    supabase.from('waggel_claims').select('*'),
-    supabase.from('vet_records_extra').select('*'),
-    supabase.from('breeder_lineage_extra').select('*'),
-    supabase.from('joii_ai_triage_sessions').select('*'),
-    supabase.from('purchases_extra').select('*'),
+    supabase.from('pitpat_dogs').select('*').limit(1000),
+    supabase.from('waggel_claims').select('*').limit(5000),
+    supabase.from('vet_records_extra').select('*').limit(10000),
+    supabase.from('breeder_lineage_extra').select('*').limit(1000),
+    supabase.from('joii_ai_triage_sessions').select('*').limit(5000),
+    supabase.from('purchases_extra').select('*').limit(10000),
     supabase.from('pitpat_daily_summaries').select('*').order('date', { ascending: false }).limit(50000),
-    supabase.from('vaccinations_extra').select('*')
+    supabase.from('vaccinations_extra').select('*').limit(5000)
   ]);
 
   const pets = petsResult.data || [];
@@ -740,13 +740,14 @@ function calculateBreederOutcomes(
     sourceStats.set(type, { pets: new Set(), claims: 0, claimCosts: [], hereditary: 0, healthScores: [] });
   }
 
-  // Assign pets to sources
+  // Assign pets to sources (pitpat_dogs uses dog_id)
   for (const p of pets) {
-    const source = petToSource.get(p.pet_id) || 'unknown';
+    const petId = p.dog_id || p.pet_id;
+    const source = petToSource.get(petId) || 'unknown';
     const stats = sourceStats.get(source);
     if (stats) {
-      stats.pets.add(p.pet_id);
-      if (petToHereditary.get(p.pet_id)) stats.hereditary++;
+      stats.pets.add(petId);
+      if (petToHereditary.get(petId)) stats.hereditary++;
       // Estimate health score from age and activity
       const age = p.age_years || 3;
       const healthScore = Math.max(50, 95 - (age * 3) + (Math.random() * 10));
@@ -754,9 +755,10 @@ function calculateBreederOutcomes(
     }
   }
 
-  // Count claims per source
+  // Count claims per source (use pitpat_dog_id to link to pitpat_dogs)
   for (const c of claims) {
-    const source = petToSource.get(c.pet_id) || 'unknown';
+    const linkedPetId = c.pitpat_dog_id || c.pet_id;
+    const source = petToSource.get(linkedPetId) || 'unknown';
     const stats = sourceStats.get(source);
     if (stats) {
       stats.claims++;
@@ -822,12 +824,13 @@ function calculateAgeCohorts(
     bucketStats.set(b, { pets: new Set(), vetVisits: 0, claimCosts: [], conditions: new Map(), activityDeclines: 0 });
   }
 
-  // Assign pets to buckets
+  // Assign pets to buckets (pitpat_dogs uses dog_id)
   for (const p of pets) {
+    const petId = p.dog_id || p.pet_id;
     const age = p.age_years || 3;
-    petToAge.set(p.pet_id, age);
+    petToAge.set(petId, age);
     const bucket = getBucket(age);
-    bucketStats.get(bucket)?.pets.add(p.pet_id);
+    bucketStats.get(bucket)?.pets.add(petId);
   }
 
   // Count vet visits and conditions per bucket
@@ -848,9 +851,10 @@ function calculateAgeCohorts(
     }
   }
 
-  // Count claims per bucket
+  // Count claims per bucket (use pitpat_dog_id to link to pitpat_dogs)
   for (const c of claims) {
-    const age = petToAge.get(c.pet_id);
+    const linkedPetId = c.pitpat_dog_id || c.pet_id;
+    const age = petToAge.get(linkedPetId);
     if (age === undefined) continue;
     const bucket = getBucket(age);
     const stats = bucketStats.get(bucket);
@@ -914,14 +918,15 @@ function calculateOwnerBehaviors(
   // Map pets to owners and calculate outcomes
   const petToOwner = new Map<string, string>();
   for (const p of pets) {
-    if (p.user_id) petToOwner.set(p.pet_id, p.user_id);
+    const petId = p.dog_id || p.pet_id;
+    if (p.user_id) petToOwner.set(petId, p.user_id);
   }
 
   const behaviors: OwnerBehaviorCorrelation[] = [];
 
-  // Proactive owners analysis
-  const proactiveClaims = claims.filter(c => proactiveOwners.has(petToOwner.get(c.pet_id) || ''));
-  const otherClaims = claims.filter(c => !proactiveOwners.has(petToOwner.get(c.pet_id) || ''));
+  // Proactive owners analysis (use pitpat_dog_id for claims linking)
+  const proactiveClaims = claims.filter(c => proactiveOwners.has(petToOwner.get(c.pitpat_dog_id || c.pet_id) || ''));
+  const otherClaims = claims.filter(c => !proactiveOwners.has(petToOwner.get(c.pitpat_dog_id || c.pet_id) || ''));
 
   const proactiveAvgCost = proactiveClaims.length > 0
     ? proactiveClaims.reduce((s, c) => s + (parseFloat(c.settlement_amount) || 0), 0) / proactiveClaims.length
@@ -946,7 +951,7 @@ function calculateOwnerBehaviors(
   });
 
   // Anxious owners analysis
-  const anxiousClaims = claims.filter(c => anxiousOwners.has(petToOwner.get(c.pet_id) || ''));
+  const anxiousClaims = claims.filter(c => anxiousOwners.has(petToOwner.get(c.pitpat_dog_id || c.pet_id) || ''));
   const anxiousAvgCost = anxiousClaims.length > 0
     ? anxiousClaims.reduce((s, c) => s + (parseFloat(c.settlement_amount) || 0), 0) / anxiousClaims.length
     : 0;
@@ -1082,7 +1087,8 @@ function generateLifecycleInsights(
 
   // HEALTH EVENT INSIGHTS
   const claimsWithActivity = claims.filter(c => {
-    const visit = vetRecords.find(v => v.pet_id === c.pet_id);
+    const linkedPetId = c.pitpat_dog_id || c.pet_id;
+    const visit = vetRecords.find(v => v.pet_id === linkedPetId);
     return visit?.pre_visit_activity_drop;
   });
 
@@ -1099,7 +1105,7 @@ function generateLifecycleInsights(
   // SENIOR INSIGHTS
   const seniorPets = pets.filter(p => (p.age_years || 0) >= 7);
   const seniorVetVisits = vetRecords.filter(v => {
-    const pet = pets.find(p => p.pet_id === v.pet_id);
+    const pet = pets.find(p => (p.dog_id || p.pet_id) === v.pet_id);
     return pet && (pet.age_years || 0) >= 7;
   });
 
@@ -1155,10 +1161,10 @@ function calculateCrossCompanyValue(
 
   // Prevented claims estimate (activity warnings that didn't result in claims)
   const petsWithWarnings = new Set(earlyWarnings.map(v => v.pet_id));
-  const petsWithClaims = new Set(claims.map(c => c.pet_id));
+  const petsWithClaims = new Set(claims.map(c => c.pitpat_dog_id || c.pet_id));
   const warningsWithoutClaims = [...petsWithWarnings].filter(p => !petsWithClaims.has(p));
 
-  const uniquePets = new Set([...vetRecords.map(v => v.pet_id), ...claims.map(c => c.pet_id)]);
+  const uniquePets = new Set([...vetRecords.map(v => v.pet_id), ...claims.map(c => c.pitpat_dog_id || c.pet_id)]);
 
   return {
     totalEstimatedSavings: totalSavings,
