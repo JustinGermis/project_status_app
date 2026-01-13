@@ -1,0 +1,17 @@
+{
+  "name": "companion-data-seed",
+  "version": "1.0.0",
+  "description": "Synthetic data generators for Companion Platform",
+  "scripts": {
+    "seed:original": "tsx generate_original_company_data.ts",
+    "seed:extra": "tsx generate_companion_extra_data.ts",
+    "seed:all": "npm run seed:original && npm run seed:extra"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.90.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.0"
+  }
+}
