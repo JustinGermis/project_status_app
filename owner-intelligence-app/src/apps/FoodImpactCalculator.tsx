@@ -8,7 +8,8 @@
  */
 
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/supabasePagination';
+import { DataStatus, EmptyDataState } from '../components/DataStatus';
 
 interface FoodBrandStats {
   brand: string;
@@ -46,19 +47,34 @@ export function FoodImpactCalculator() {
     try {
       setLoading(true);
 
+      // Use pagination to fetch ALL data (not just first 1000)
       const [nutritionResult, vetResult, claimsResult] = await Promise.all([
-        supabase.from('nutrition_extra').select('pet_id, food_brand, food_type, appetite_level').limit(50000),
-        supabase.from('vet_records_extra').select('pet_id, condition_category, total_cost, food_brand_at_time'),
-        supabase.from('waggel_claims').select('pet_id, settlement_amount, condition_category')
+        fetchAllRows<{ pet_id: string; food_brand: string; food_type: string; appetite_level: string }>(
+          'nutrition_extra',
+          'pet_id, food_brand, food_type, appetite_level'
+        ),
+        fetchAllRows<{ pet_id: string; condition_category: string; total_cost: number; food_brand_at_time: string }>(
+          'vet_records_extra',
+          'pet_id, condition_category, total_cost, food_brand_at_time'
+        ),
+        fetchAllRows<{ pet_id: string; settlement_amount: string; condition_category: string }>(
+          'waggel_claims',
+          'pet_id, settlement_amount, condition_category'
+        )
       ]);
 
-      if (nutritionResult.error) throw nutritionResult.error;
-      if (vetResult.error) throw vetResult.error;
-      if (claimsResult.error) throw claimsResult.error;
+      if (nutritionResult.error) throw new Error(nutritionResult.error);
+      if (vetResult.error) throw new Error(vetResult.error);
+      if (claimsResult.error) throw new Error(claimsResult.error);
 
-      const nutrition = nutritionResult.data || [];
-      const vetRecords = vetResult.data || [];
-      const claims = claimsResult.data || [];
+      const nutrition = nutritionResult.data;
+      const vetRecords = vetResult.data;
+      const claims = claimsResult.data;
+
+      // Check if we have enough data
+      if (nutrition.length === 0) {
+        throw new Error('No nutrition data found. Run the data seed script.');
+      }
 
       // Get unique pets per brand (most recent food)
       const petFoodMap = new Map<string, { brand: string; type: string; appetiteIssues: number; totalMeals: number }>();
@@ -237,12 +253,29 @@ export function FoodImpactCalculator() {
     );
   }
 
+  // Check for empty/insufficient data
+  if (!comparison || comparison.brands.length === 0) {
+    return (
+      <EmptyDataState
+        title="No Food Data Available"
+        description="We need nutrition and health data to show food impact correlations."
+        requiredTables={['nutrition_extra', 'vet_records_extra', 'waggel_claims']}
+      />
+    );
+  }
+
   return (
     <div className="app-container food-calculator">
       <header className="app-header">
         <h1>Food Impact Calculator</h1>
         <p className="subtitle">Real health outcomes from {comparison?.totalPetsAnalyzed.toLocaleString()} pets - see what actually works</p>
       </header>
+
+      {/* Data Status Banner */}
+      <DataStatus
+        requiredTables={['nutrition_extra', 'vet_records_extra', 'waggel_claims']}
+        compact={true}
+      />
 
       {/* Key Question */}
       <section className="hero-question">

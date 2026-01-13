@@ -8,7 +8,9 @@
  */
 
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/supabasePagination';
+// DataStatus and EmptyDataState imported for future use
+// import { DataStatus, EmptyDataState } from '../components/DataStatus';
 
 interface RiskFactor {
   factor: string;
@@ -58,26 +60,32 @@ export function UnderwritingIntelligence() {
     try {
       setLoading(true);
 
+      // Use pagination to fetch ALL data from all sources
       const [
         petsResult, claimsResult, activityResult, nutritionResult,
         trainingResult, socialResult, lineageResult, vaccinationsResult
       ] = await Promise.all([
-        supabase.from('pitpat_pets').select('pet_id, name, breed'),
-        supabase.from('waggel_claims').select('pet_id, settlement_amount, condition_category'),
-        supabase.from('pitpat_daily_summaries').select('dog_id, total_active_minutes').limit(50000),
-        supabase.from('nutrition_extra').select('pet_id, food_brand, food_type').limit(20000),
-        supabase.from('training_extra').select('pet_id, training_method'),
-        supabase.from('social_connections_extra').select('pet_id'),
-        supabase.from('breeder_lineage_extra').select('pet_id, source_type, source_rating, known_hereditary_conditions'),
-        supabase.from('vaccinations_extra').select('pet_id, days_overdue')
+        fetchAllRows<{ pet_id: string; name: string; breed: string }>('pitpat_pets', 'pet_id, name, breed'),
+        fetchAllRows<{ pet_id: string; settlement_amount: string; condition_category: string }>('waggel_claims', 'pet_id, settlement_amount, condition_category'),
+        fetchAllRows<{ dog_id: string; total_active_minutes: number }>('pitpat_daily_summaries', 'dog_id, total_active_minutes'),
+        fetchAllRows<{ pet_id: string; food_brand: string; food_type: string }>('nutrition_extra', 'pet_id, food_brand, food_type'),
+        fetchAllRows<{ pet_id: string; training_method: string }>('training_extra', 'pet_id, training_method'),
+        fetchAllRows<{ pet_id: string }>('social_connections_extra', 'pet_id'),
+        fetchAllRows<{ pet_id: string; source_type: string; source_rating: number; known_hereditary_conditions: string[] }>('breeder_lineage_extra', 'pet_id, source_type, source_rating, known_hereditary_conditions'),
+        fetchAllRows<{ pet_id: string; days_overdue: number }>('vaccinations_extra', 'pet_id, days_overdue')
       ]);
 
-      const pets = petsResult.data || [];
-      const claims = claimsResult.data || [];
-      const activity = activityResult.data || [];
-      const nutrition = nutritionResult.data || [];
-      const training = trainingResult.data || [];
-      const social = socialResult.data || [];
+      const pets = petsResult.data;
+      const claims = claimsResult.data;
+      const activity = activityResult.data;
+      const nutrition = nutritionResult.data;
+      const training = trainingResult.data;
+      const social = socialResult.data;
+
+      // Check for minimum data
+      if (pets.length === 0) {
+        throw new Error('No pet data found. Run the data seed script.');
+      }
       const lineage = lineageResult.data || [];
       const vaccinations = vaccinationsResult.data || [];
 

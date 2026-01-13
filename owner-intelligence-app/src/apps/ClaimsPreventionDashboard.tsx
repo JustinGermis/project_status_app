@@ -8,7 +8,37 @@
  */
 
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/supabasePagination';
+// DataStatus and EmptyDataState imported for future use
+// import { DataStatus, EmptyDataState } from '../components/DataStatus';
+
+// Type definitions for database records
+interface ClaimRecord {
+  pet_id: string;
+  settlement_amount: string;
+  condition_category: string;
+  claim_date: string;
+  status: string;
+}
+
+interface VetRecord {
+  pet_id: string;
+  visit_type: string;
+  condition_category: string;
+  pre_visit_activity_drop: boolean;
+  activity_drop_days_before: number;
+  visit_date: string;
+  primary_diagnosis: string;
+}
+
+interface TriageRecord {
+  user_id: string;
+  pet_id: string;
+  confidence: number;
+  urgency_level: string;
+  recommended_action: string;
+  session_start: string;
+}
 
 interface PreventionMetrics {
   totalClaimsAnalyzed: number;
@@ -61,21 +91,42 @@ export function ClaimsPreventionDashboard() {
     try {
       setLoading(true);
 
+      // Use pagination to fetch ALL data from all 4 companies
       const [claimsResult, vetResult, triageResult, activityResult, purchasesResult] = await Promise.all([
-        supabase.from('waggel_claims').select('*'),
-        supabase.from('vet_records_extra').select('*'),
-        supabase.from('joii_ai_triage_sessions').select('*'),
-        supabase.from('pitpat_daily_summaries').select('dog_id, total_active_minutes').limit(50000),
-        supabase.from('purchases_extra').select('pet_id, preceded_health_event, health_event_type, days_before_event')
+        fetchAllRows<ClaimRecord>(
+          'waggel_claims',
+          'pet_id, settlement_amount, condition_category, claim_date, status'
+        ),
+        fetchAllRows<VetRecord>(
+          'vet_records_extra',
+          'pet_id, visit_type, condition_category, pre_visit_activity_drop, activity_drop_days_before, visit_date, primary_diagnosis'
+        ),
+        fetchAllRows<TriageRecord>(
+          'joii_ai_triage_sessions',
+          'user_id, pet_id, confidence, urgency_level, recommended_action, session_start'
+        ),
+        fetchAllRows<{ dog_id: string; total_active_minutes: number }>(
+          'pitpat_daily_summaries',
+          'dog_id, total_active_minutes'
+        ),
+        fetchAllRows<{ pet_id: string; preceded_health_event: boolean; health_event_type: string; days_before_event: number }>(
+          'purchases_extra',
+          'pet_id, preceded_health_event, health_event_type, days_before_event'
+        )
       ]);
 
-      if (claimsResult.error) throw claimsResult.error;
+      if (claimsResult.error) throw new Error(claimsResult.error);
 
-      const claims = claimsResult.data || [];
-      const vetRecords = vetResult.data || [];
-      const triages = triageResult.data || [];
-      const activity = activityResult.data || [];
-      const purchases = purchasesResult.data || [];
+      const claims = claimsResult.data;
+      const vetRecords = vetResult.data;
+      const triages = triageResult.data;
+      const activity = activityResult.data;
+      const purchases = purchasesResult.data;
+
+      // Check for minimum data
+      if (claims.length === 0) {
+        throw new Error('No claims data found. Run the data seed script.');
+      }
 
       // Calculate basic metrics
       const totalClaimValue = claims.reduce((sum, c) => sum + (parseFloat(c.settlement_amount) || 0), 0);
@@ -218,7 +269,7 @@ export function ClaimsPreventionDashboard() {
       // Triage outcome impact
       const triageOutcomes = new Map<string, { pets: Set<string>; claims: number; claimValue: number }>();
       triages.forEach(t => {
-        const outcome = t.recommended_action || t.outcome || 'unknown';
+        const outcome = t.recommended_action || 'unknown';
         if (!triageOutcomes.has(outcome)) {
           triageOutcomes.set(outcome, { pets: new Set(), claims: 0, claimValue: 0 });
         }

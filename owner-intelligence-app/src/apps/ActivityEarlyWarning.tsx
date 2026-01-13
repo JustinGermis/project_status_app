@@ -8,7 +8,9 @@
  */
 
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/supabasePagination';
+// DataStatus and EmptyDataState imported for future use
+// import { DataStatus, EmptyDataState } from '../components/DataStatus';
 
 interface PetActivityAlert {
   petId: string;
@@ -49,23 +51,35 @@ export function ActivityEarlyWarning() {
     try {
       setLoading(true);
 
+      // Use pagination to fetch ALL data
       const [activityResult, vetResult, petsResult] = await Promise.all([
-        supabase.from('pitpat_daily_summaries')
-          .select('dog_id, date, total_active_minutes, goal_percentage')
-          .order('date', { ascending: false })
-          .limit(100000),
-        supabase.from('vet_records_extra')
-          .select('pet_id, visit_date, visit_type, primary_diagnosis, condition_category, pre_visit_activity_drop, activity_drop_percent, activity_drop_days_before'),
-        supabase.from('pitpat_pets').select('pet_id, name, breed')
+        fetchAllRows<{ dog_id: string; date: string; total_active_minutes: number; goal_percentage: number }>(
+          'pitpat_daily_summaries',
+          'dog_id, date, total_active_minutes, goal_percentage',
+          { orderBy: 'date', ascending: false }
+        ),
+        fetchAllRows<{ pet_id: string; visit_date: string; visit_type: string; primary_diagnosis: string; condition_category: string; pre_visit_activity_drop: boolean; activity_drop_percent: number; activity_drop_days_before: number }>(
+          'vet_records_extra',
+          'pet_id, visit_date, visit_type, primary_diagnosis, condition_category, pre_visit_activity_drop, activity_drop_percent, activity_drop_days_before'
+        ),
+        fetchAllRows<{ pet_id: string; name: string; breed: string }>(
+          'pitpat_pets',
+          'pet_id, name, breed'
+        )
       ]);
 
-      if (activityResult.error) throw activityResult.error;
-      if (vetResult.error) throw vetResult.error;
-      if (petsResult.error) throw petsResult.error;
+      if (activityResult.error) throw new Error(activityResult.error);
+      if (vetResult.error) throw new Error(vetResult.error);
+      if (petsResult.error) throw new Error(petsResult.error);
 
-      const activity = activityResult.data || [];
-      const vetRecords = vetResult.data || [];
-      const pets = petsResult.data || [];
+      const activity = activityResult.data;
+      const vetRecords = vetResult.data;
+      const pets = petsResult.data;
+
+      // Check for minimum data
+      if (activity.length === 0 || pets.length === 0) {
+        throw new Error('No activity or pet data found. Run the data seed script.');
+      }
 
       // Build pet info map
       const petInfo = new Map<string, { name: string; breed: string }>();

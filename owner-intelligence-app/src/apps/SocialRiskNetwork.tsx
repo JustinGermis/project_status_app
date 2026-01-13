@@ -8,7 +8,17 @@
  */
 
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/supabasePagination';
+// DataStatus and EmptyDataState imported for future use
+// import { DataStatus, EmptyDataState } from '../components/DataStatus';
+
+// Database record types
+interface SocialConnectionRecord {
+  pet_id: string;
+  connection_type: string;
+  interaction_count: number;
+  connected_pet_id: string;
+}
 
 interface SocialRiskProfile {
   petId: string;
@@ -49,17 +59,32 @@ export function SocialRiskNetwork() {
     try {
       setLoading(true);
 
+      // Use pagination to fetch ALL data
       const [socialResult, vetResult, vaccinationsResult, petsResult] = await Promise.all([
-        supabase.from('social_connections_extra').select('*'),
-        supabase.from('vet_records_extra').select('pet_id, condition_category, visit_type, primary_diagnosis'),
-        supabase.from('vaccinations_extra').select('pet_id, vaccine_name, days_overdue, vaccine_type'),
-        supabase.from('pitpat_pets').select('pet_id, name')
+        fetchAllRows<SocialConnectionRecord>(
+          'social_connections_extra',
+          'pet_id, connection_type, interaction_count, connected_pet_id'
+        ),
+        fetchAllRows<{ pet_id: string; condition_category: string; visit_type: string; primary_diagnosis: string }>(
+          'vet_records_extra',
+          'pet_id, condition_category, visit_type, primary_diagnosis'
+        ),
+        fetchAllRows<{ pet_id: string; vaccine_name: string; days_overdue: number; vaccine_type: string }>(
+          'vaccinations_extra',
+          'pet_id, vaccine_name, days_overdue, vaccine_type'
+        ),
+        fetchAllRows<{ pet_id: string; name: string }>('pitpat_pets', 'pet_id, name')
       ]);
 
-      const social = socialResult.data || [];
-      const vetRecords = vetResult.data || [];
-      const vaccinations = vaccinationsResult.data || [];
-      const pets = petsResult.data || [];
+      const social = socialResult.data;
+      const vetRecords = vetResult.data;
+      const vaccinations = vaccinationsResult.data;
+      const pets = petsResult.data;
+
+      // Check for minimum data
+      if (social.length === 0 || pets.length === 0) {
+        throw new Error('No social or pet data found. Run the data seed script.');
+      }
 
       // Build pet name map
       const petNames = new Map<string, string>();

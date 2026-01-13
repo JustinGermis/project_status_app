@@ -8,7 +8,18 @@
  */
 
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/supabasePagination';
+// DataStatus and EmptyDataState imported for future use
+// import { DataStatus, EmptyDataState } from '../components/DataStatus';
+
+interface LineageRecord {
+  pet_id: string;
+  source_type: string;
+  source_name: string;
+  source_rating: number | null;
+  known_hereditary_conditions: string[] | null;
+  genetic_testing_done: boolean;
+}
 
 interface SourceStats {
   sourceType: string;
@@ -58,17 +69,28 @@ export function BreederReportCard() {
     try {
       setLoading(true);
 
-      // Fetch lineage and claims data
+      // Use pagination to fetch ALL data
       const [lineageResult, claimsResult] = await Promise.all([
-        supabase.from('breeder_lineage_extra').select('*'),
-        supabase.from('waggel_claims').select('pet_id, settlement_amount, condition_category')
+        fetchAllRows<LineageRecord>(
+          'breeder_lineage_extra',
+          'pet_id, source_type, source_name, source_rating, known_hereditary_conditions, genetic_testing_done'
+        ),
+        fetchAllRows<{ pet_id: string; settlement_amount: string; condition_category: string }>(
+          'waggel_claims',
+          'pet_id, settlement_amount, condition_category'
+        )
       ]);
 
-      if (lineageResult.error) throw lineageResult.error;
-      if (claimsResult.error) throw claimsResult.error;
+      if (lineageResult.error) throw new Error(lineageResult.error);
+      if (claimsResult.error) throw new Error(claimsResult.error);
 
-      const lineage = lineageResult.data || [];
-      const claims = claimsResult.data || [];
+      const lineage = lineageResult.data;
+      const claims = claimsResult.data;
+
+      // Check for minimum data
+      if (lineage.length === 0) {
+        throw new Error('No breeder/lineage data found. Run the data seed script.');
+      }
 
       // Build claims map by pet_id
       const claimsByPet = new Map<string, { total: number; count: number; conditions: string[] }>();
@@ -107,7 +129,7 @@ export function BreederReportCard() {
         }
         const source = sourceMap.get(key)!;
         source.pets.push(l.pet_id);
-        if (l.known_hereditary_conditions?.length > 0) source.hereditaryCount++;
+        if (l.known_hereditary_conditions && l.known_hereditary_conditions.length > 0) source.hereditaryCount++;
         if (l.genetic_testing_done) source.geneticTestingCount++;
       });
 
