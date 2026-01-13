@@ -30,7 +30,6 @@ const tableOfContents: Section[] = [
   { id: 'part-13', title: 'Part 13: The Meta-Conclusion' },
   { id: 'part-14', title: 'Part 14: Field-Level Correlations' },
   { id: 'part-15', title: 'Part 15: Feedback Loops' },
-  { id: 'part-16', title: 'Part 16: Implementation Queries' },
 ];
 
 export function CrossCompanyIntelligence() {
@@ -830,50 +829,6 @@ export function CrossCompanyIntelligence() {
           )}
         </section>
 
-        <section id="part-16" className="doc-section">
-          <h2 onClick={() => toggleSection('part-16')} className="section-header">
-            <span className="toggle-icon">{expandedSections.has('part-16') ? '−' : '+'}</span>
-            Part 16: Implementation Queries
-          </h2>
-          {expandedSections.has('part-16') && (
-            <div className="section-content">
-              <p className="section-intro">These are actual SQL queries that could be run to validate the ideas above.</p>
-
-              <div className="query-block">
-                <h4>Query 1: Goal Achievement → Claim Correlation</h4>
-                <pre className="code-block">{`SELECT
-  p.dog_id,
-  AVG(d.goal_percentage) as avg_goal_pct_30d_before,
-  c.condition_category,
-  c.settlement_amount
-FROM pitpat_daily_summaries d
-JOIN pitpat_dogs p ON d.dog_id = p.dog_id
-JOIN waggel_claims c ON c.pet_id = p.dog_id
-WHERE d.date BETWEEN c.incident_date - INTERVAL '30 days'
-  AND c.incident_date
-GROUP BY p.dog_id, c.condition_category, c.settlement_amount
-HAVING AVG(d.goal_percentage) < 80`}</pre>
-              </div>
-
-              <div className="query-block">
-                <h4>Query 2: Symptom → Claim Pathway</h4>
-                <pre className="code-block">{`SELECT
-  t.primary_symptom,
-  COUNT(DISTINCT t.triage_id) as triage_count,
-  COUNT(DISTINCT c.claim_id) as claim_count,
-  AVG(c.settlement_amount) as avg_claim_amount
-FROM joii_ai_triage_sessions t
-LEFT JOIN waggel_claims c
-  ON t.pet_id = c.pet_id
-  AND c.incident_date BETWEEN t.session_start
-    AND t.session_start + INTERVAL '90 days'
-GROUP BY t.primary_symptom
-ORDER BY claim_count DESC`}</pre>
-              </div>
-            </div>
-          )}
-        </section>
-
         {/* Footer */}
         <footer className="doc-footer">
           <p>Document generated: January 2026</p>
@@ -1428,26 +1383,6 @@ ORDER BY claim_count DESC`}</pre>
           font-size: 0.85rem;
           color: #22c55e;
           line-height: 1.6;
-        }
-
-        /* Query Blocks */
-        .query-block {
-          margin-bottom: 1.5rem;
-        }
-
-        .query-block h4 {
-          color: #a78bfa;
-          margin-bottom: 0.75rem;
-        }
-
-        .code-block {
-          background: #0d0d0d;
-          padding: 1rem;
-          border-radius: 0.5rem;
-          overflow-x: auto;
-          font-size: 0.8rem;
-          color: #22c55e;
-          border: 1px solid #2d2540;
         }
 
         /* Footer */
