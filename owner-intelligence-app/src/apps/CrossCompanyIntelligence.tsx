@@ -162,21 +162,21 @@ export function CrossCompanyIntelligence() {
                     <td>16,759</td>
                     <td>21,280</td>
                     <td>claims, policies, risk_assessments, customers, pets</td>
-                    <td>11.4K claims</td>
+                    <td>9.9K claims</td>
                   </tr>
                   <tr>
                     <td><span className="company-badge joii">Joii</span></td>
                     <td>18,210</td>
                     <td>21,677</td>
                     <td>ai_triage_sessions, consultations, prescriptions, pets</td>
-                    <td>18K triage, 3K consults</td>
+                    <td>36K triage, 3K consults</td>
                   </tr>
                   <tr>
                     <td><span className="company-badge biscuit">Biscuit</span></td>
                     <td>14,685</td>
                     <td>15,691</td>
                     <td>activities (GPS), health_records, challenges, points</td>
-                    <td>557K walks, 62K records</td>
+                    <td>909K walks, 62K records</td>
                   </tr>
                 </tbody>
               </table>
