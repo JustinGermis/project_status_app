@@ -8,6 +8,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   fetchCompanionPets,
   calculateDailyScore,
@@ -105,6 +106,10 @@ export function Companion() {
           <h1 className="app-title">Companion</h1>
           <span className="app-tagline">See what no single app can show you</span>
         </div>
+
+        <Link to="/apps" className="apps-link">
+          Explore All Apps
+        </Link>
 
         {pets.length >= 1 && (
           <PetSelector
