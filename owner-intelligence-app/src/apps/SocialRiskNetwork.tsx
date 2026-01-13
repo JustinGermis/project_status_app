@@ -51,6 +51,10 @@ export function SocialRiskNetwork() {
   const [selectedProfile, setSelectedProfile] = useState<SocialRiskProfile | null>(null);
   const [viewMode, setViewMode] = useState<'stats' | 'profiles'>('stats');
 
+  // Pet lookup state
+  const [petSearch, setPetSearch] = useState('');
+  const [searchResults, setSearchResults] = useState<SocialRiskProfile[]>([]);
+
   useEffect(() => {
     loadData();
   }, []);
@@ -73,7 +77,7 @@ export function SocialRiskNetwork() {
           'vaccinations_extra',
           'pet_id, vaccine_name, days_overdue, vaccine_type'
         ),
-        fetchAllRows<{ pet_id: string; name: string }>('pitpat_pets', 'pet_id, name')
+        fetchAllRows<{ dog_id: string; name: string }>('pitpat_dogs', 'dog_id, name')
       ]);
 
       const social = socialResult.data;
@@ -86,9 +90,9 @@ export function SocialRiskNetwork() {
         throw new Error('No social or pet data found. Run the data seed script.');
       }
 
-      // Build pet name map
+      // Build pet name map (pitpat_dogs uses dog_id)
       const petNames = new Map<string, string>();
-      pets.forEach(p => petNames.set(p.pet_id, p.name || 'Unknown'));
+      pets.forEach(p => petNames.set(String(p.dog_id), p.name || 'Unknown'));
 
       // Build social connections by pet
       const socialByPet = new Map<string, {
@@ -118,7 +122,8 @@ export function SocialRiskNetwork() {
       const respiratoryByPet = new Map<string, boolean>();
       vetRecords.forEach(v => {
         if (!v.pet_id) return;
-        if (v.condition_category === 'respiratory' || v.primary_diagnosis?.toLowerCase().includes('cough')) {
+        // Match 'Respiratory' (capitalized as in database) or any cough-related diagnosis
+        if (v.condition_category === 'Respiratory' || v.primary_diagnosis?.toLowerCase().includes('cough')) {
           respiratoryByPet.set(v.pet_id, true);
         }
       });
@@ -258,6 +263,20 @@ export function SocialRiskNetwork() {
     }
   }
 
+  // Pet search handler
+  function handlePetSearch(query: string) {
+    setPetSearch(query);
+    if (query.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    const lowerQuery = query.toLowerCase();
+    const results = profiles.filter(p =>
+      p.petName.toLowerCase().includes(lowerQuery)
+    ).slice(0, 8);
+    setSearchResults(results);
+  }
+
   if (loading) {
     return (
       <div className="app-container">
@@ -285,18 +304,95 @@ export function SocialRiskNetwork() {
     <div className="app-container social-risk">
       <header className="app-header">
         <h1>Social Health Network</h1>
-        <p className="subtitle">How your pet's social life affects their health risk</p>
+        <p className="subtitle">Is your dog's social circle putting them at risk?</p>
       </header>
+
+      {/* Data Fusion Explainer - THE KEY VALUE PROP */}
+      <section className="data-fusion">
+        <div className="fusion-equation">
+          <div className="data-source">
+            <span className="source-name">Social Connections</span>
+            <span className="source-detail">Who plays with who</span>
+          </div>
+          <div className="fusion-plus">+</div>
+          <div className="data-source">
+            <span className="source-name">Illness Records</span>
+            <span className="source-detail">Respiratory diagnoses</span>
+          </div>
+          <div className="fusion-equals">=</div>
+          <div className="data-result">
+            <span className="result-name">Social Spread of Illness</span>
+          </div>
+        </div>
+        <p className="fusion-explanation">
+          <strong>Previously impossible:</strong> Vets can't track who your dog plays with. Dog parks don't record illness outbreaks.
+          By linking social connections to health records, we can see: <em>how illness spreads through pet social networks.</em>
+        </p>
+      </section>
+
+      {/* Pet Lookup Section */}
+      <section className="pet-lookup-section">
+        <h3>Check Your Pet's Social Risk</h3>
+        <p className="section-intro">Search for your pet to see their social network exposure and personalized recommendations.</p>
+
+        <div className="lookup-container">
+          <div className="search-box">
+            <input
+              type="text"
+              placeholder="Search by pet name..."
+              value={petSearch}
+              onChange={(e) => handlePetSearch(e.target.value)}
+              className="pet-search-input"
+            />
+            {petSearch && (
+              <button className="clear-search" onClick={() => { setPetSearch(''); setSearchResults([]); }}>×</button>
+            )}
+          </div>
+
+          {searchResults.length > 0 && (
+            <div className="search-results">
+              {searchResults.map(profile => (
+                <div
+                  key={profile.petId}
+                  className={`search-result-item ${profile.riskLevel}`}
+                  onClick={() => { setSelectedProfile(profile); setPetSearch(''); setSearchResults([]); }}
+                >
+                  <div className="result-main">
+                    <span className="result-name">{profile.petName}</span>
+                    <span className={`result-risk ${profile.riskLevel}`}>{profile.riskLevel} risk</span>
+                  </div>
+                  <div className="result-stats">
+                    <span className="result-connections">{profile.connectionCount} dog friends</span>
+                    <span className="result-risk-pct">{profile.respiratoryRisk}% illness risk</span>
+                  </div>
+                  <div className={`result-vacc ${profile.vaccinationStatus}`}>
+                    {profile.vaccinationStatus === 'current' && 'Vaccinated'}
+                    {profile.vaccinationStatus === 'due_soon' && 'Due soon'}
+                    {profile.vaccinationStatus === 'overdue' && 'Overdue'}
+                    {profile.vaccinationStatus === 'unknown' && 'Unknown vacc status'}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {petSearch.length >= 2 && searchResults.length === 0 && (
+            <div className="no-results">
+              No pets found matching "{petSearch}"
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Key Insight */}
       <section className="hero-insight">
         <div className="insight-visual">
           <div className="connection-visual">
-            <div className="center-dog">🐕</div>
-            <div className="connection c1">🐕</div>
-            <div className="connection c2">🐕</div>
-            <div className="connection c3">🐕</div>
-            <div className="connection c4">🐕</div>
+            <div className="center-dog"></div>
+            <div className="connection c1"></div>
+            <div className="connection c2"></div>
+            <div className="connection c3"></div>
+            <div className="connection c4"></div>
             <div className="line l1"></div>
             <div className="line l2"></div>
             <div className="line l3"></div>
@@ -309,6 +405,10 @@ export function SocialRiskNetwork() {
             Dogs with 9+ regular social connections show <strong>3x higher</strong> rates of
             respiratory illness compared to dogs with fewer contacts. The good news? Vaccination
             can reduce this risk by 40%.
+          </p>
+          <p className="insight-definition">
+            "Social connections" = dogs they regularly interact with at parks, daycare, walks, or playdates.
+            "Respiratory illness" includes kennel cough, canine flu, and similar infections.
           </p>
         </div>
       </section>
@@ -333,7 +433,10 @@ export function SocialRiskNetwork() {
         <>
           {/* Risk by Connections Chart */}
           <section className="risk-chart">
-            <h3>Respiratory Illness Risk by Social Connections</h3>
+            <h3>How Social Connections Affect Respiratory Illness Risk</h3>
+            <p className="chart-intro">
+              This chart shows the relationship between how many dogs your pet regularly interacts with (x-axis) and their chance of getting respiratory illness (bar height).
+            </p>
             <p className="chart-note">Based on {stats.totalPetsAnalyzed.toLocaleString()} pets analyzed</p>
 
             <div className="chart-container">
@@ -342,7 +445,7 @@ export function SocialRiskNetwork() {
                   <div className="bar-wrapper">
                     <div
                       className="bar-fill"
-                      style={{ height: `${Math.min(bucket.riskRate * 3, 100)}%` }}
+                      style={{ height: `${Math.min(bucket.riskRate * 1.2, 100)}%` }}
                     >
                       <span className="bar-value">{bucket.riskRate.toFixed(1)}%</span>
                     </div>
@@ -354,9 +457,8 @@ export function SocialRiskNetwork() {
                 </div>
               ))}
             </div>
-            <div className="chart-legend">
-              <span className="legend-item">Connections →</span>
-              <span className="legend-item">Higher connections = Higher risk</span>
+            <div className="chart-explanation">
+              <p><strong>How to read this:</strong> Dogs with 0-2 regular dog friends have the lowest illness rates. As connections increase, so does the risk of respiratory infections like kennel cough.</p>
             </div>
           </section>
 
@@ -414,8 +516,12 @@ export function SocialRiskNetwork() {
 
       {viewMode === 'profiles' && (
         <section className="profiles-section">
-          <h3>Social Risk Profiles</h3>
-          <p className="section-note">Click any profile to see details and recommendations</p>
+          <h3>Individual Pet Risk Profiles</h3>
+          <p className="section-intro">
+            Each card shows a pet's social network size and their estimated respiratory illness risk.
+            Risk levels are based on connection count: Low (0-2), Moderate (3-5), Elevated (6-8), High (9+).
+          </p>
+          <p className="section-note">Click any profile to see details and personalized recommendations</p>
 
           <div className="profiles-grid">
             {profiles.slice(0, 30).map(profile => (
@@ -431,7 +537,7 @@ export function SocialRiskNetwork() {
                 <div className="profile-stats">
                   <div className="stat">
                     <span className="stat-value">{profile.connectionCount}</span>
-                    <span className="stat-label">connections</span>
+                    <span className="stat-label">dog friends</span>
                   </div>
                   <div className="stat">
                     <span className="stat-value">{profile.respiratoryRisk}%</span>
@@ -440,10 +546,10 @@ export function SocialRiskNetwork() {
                 </div>
                 <div className="profile-vaccination">
                   <span className={`vacc-status ${profile.vaccinationStatus}`}>
-                    {profile.vaccinationStatus === 'current' && '✓ Vaccinated'}
-                    {profile.vaccinationStatus === 'due_soon' && '⏰ Due soon'}
-                    {profile.vaccinationStatus === 'overdue' && '⚠ Overdue'}
-                    {profile.vaccinationStatus === 'unknown' && '? Unknown'}
+                    {profile.vaccinationStatus === 'current' && 'Vaccinated'}
+                    {profile.vaccinationStatus === 'due_soon' && 'Due soon'}
+                    {profile.vaccinationStatus === 'overdue' && 'Overdue'}
+                    {profile.vaccinationStatus === 'unknown' && 'Unknown'}
                   </span>
                 </div>
               </div>
@@ -467,21 +573,25 @@ export function SocialRiskNetwork() {
               <div className="modal-stats">
                 <div className="modal-stat">
                   <span className="stat-value">{selectedProfile.connectionCount}</span>
-                  <span className="stat-label">Social connections</span>
+                  <span className="stat-label">Dog friends</span>
+                  <span className="stat-help">Regular playmates/contacts</span>
                 </div>
                 <div className="modal-stat highlight">
                   <span className="stat-value">{selectedProfile.respiratoryRisk}%</span>
-                  <span className="stat-label">Respiratory risk</span>
+                  <span className="stat-label">Illness risk</span>
+                  <span className="stat-help">Chance of respiratory infection</span>
                 </div>
                 <div className="modal-stat">
                   <span className={`stat-value ${selectedProfile.vaccinationStatus}`}>
                     {selectedProfile.vaccinationStatus}
                   </span>
-                  <span className="stat-label">Vaccination status</span>
+                  <span className="stat-label">Vaccines</span>
+                  <span className="stat-help">Kennel cough protection</span>
                 </div>
               </div>
 
-              <h4>Social Network Breakdown</h4>
+              <h4>Where They Meet Their Friends</h4>
+              <p className="breakdown-intro">Different social settings have different transmission risks. Parks and daycare have higher exposure.</p>
               <div className="connections-breakdown">
                 {selectedProfile.connections.map((c, i) => (
                   <div key={i} className="connection-type">
@@ -493,7 +603,8 @@ export function SocialRiskNetwork() {
 
               {selectedProfile.recommendations.length > 0 && (
                 <>
-                  <h4>Recommendations</h4>
+                  <h4>Personalized Recommendations</h4>
+                  <p className="rec-intro">Based on this pet's social activity and vaccination status:</p>
                   <ul className="recommendations">
                     {selectedProfile.recommendations.map((r, i) => (
                       <li key={i}>{r}</li>
@@ -536,11 +647,98 @@ export function SocialRiskNetwork() {
         .app-header h1 {
           font-size: 2rem;
           margin: 0 0 0.5rem;
+          color: #FFFFFF;
+          font-weight: 700;
         }
 
         .subtitle {
-          color: #64748b;
+          color: #C4B5CD;
           margin: 0;
+          font-weight: 500;
+        }
+
+        /* Data Fusion Section */
+        .data-fusion {
+          background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+          border-radius: 1rem;
+          padding: 2rem;
+          margin-bottom: 2rem;
+          color: white;
+        }
+
+        .fusion-equation {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 1rem;
+          flex-wrap: wrap;
+          margin-bottom: 1.5rem;
+        }
+
+        .data-source {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background: rgba(255,255,255,0.1);
+          padding: 1rem 1.25rem;
+          border-radius: 0.75rem;
+          min-width: 140px;
+        }
+
+        .source-name {
+          font-weight: 600;
+          font-size: 0.9rem;
+          text-align: center;
+          color: #fff;
+        }
+
+        .source-detail {
+          font-size: 0.75rem;
+          opacity: 0.7;
+          margin-top: 0.25rem;
+        }
+
+        .fusion-plus, .fusion-equals {
+          font-size: 1.5rem;
+          font-weight: 700;
+          color: #c4b5fd;
+        }
+
+        .data-result {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+          padding: 1rem 1.25rem;
+          border-radius: 0.75rem;
+          min-width: 180px;
+        }
+
+        .result-name {
+          font-weight: 700;
+          font-size: 0.95rem;
+          text-align: center;
+          color: #fff;
+        }
+
+        .fusion-explanation {
+          text-align: center;
+          font-size: 0.95rem;
+          opacity: 0.9;
+          margin: 0;
+          max-width: 600px;
+          margin: 0 auto;
+          line-height: 1.5;
+        }
+
+        .fusion-explanation strong {
+          color: #fbbf24;
+        }
+
+        .fusion-explanation em {
+          color: #c4b5fd;
         }
 
         .hero-insight {
@@ -575,26 +773,19 @@ export function SocialRiskNetwork() {
           top: 50%;
           left: 50%;
           transform: translate(-50%, -50%);
-          font-size: 2.5rem;
           background: white;
           border-radius: 50%;
-          width: 60px;
-          height: 60px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
+          width: 50px;
+          height: 50px;
+          border: 4px solid #f59e0b;
         }
 
         .connection {
           position: absolute;
-          font-size: 1.5rem;
-          background: rgba(255,255,255,0.2);
+          background: rgba(255,255,255,0.5);
           border-radius: 50%;
-          width: 40px;
-          height: 40px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
+          width: 30px;
+          height: 30px;
         }
 
         .c1 { top: 0; left: 50%; transform: translateX(-50%); }
@@ -643,6 +834,8 @@ export function SocialRiskNetwork() {
 
         .risk-chart h3 {
           margin: 0 0 0.25rem;
+          color: #1e293b;
+          font-weight: 600;
         }
 
         .chart-note {
@@ -726,6 +919,8 @@ export function SocialRiskNetwork() {
         .explanation h3 {
           margin: 0 0 1rem;
           text-align: center;
+          color: #FFFFFF;
+          font-weight: 600;
         }
 
         .explanation-grid {
@@ -773,6 +968,8 @@ export function SocialRiskNetwork() {
 
         .strategies h3 {
           margin: 0 0 1rem;
+          color: #1e293b;
+          font-weight: 600;
         }
 
         .strategy-list {
@@ -820,6 +1017,8 @@ export function SocialRiskNetwork() {
 
         .profiles-section h3 {
           margin: 0 0 0.25rem;
+          color: #1e293b;
+          font-weight: 600;
         }
 
         .section-note {
@@ -1091,6 +1290,216 @@ export function SocialRiskNetwork() {
           border-radius: 0.5rem;
           cursor: pointer;
           margin-top: 1rem;
+        }
+
+        /* Clarity enhancement styles */
+        .insight-definition {
+          font-size: 0.85rem;
+          opacity: 0.85;
+          margin-top: 0.75rem;
+          font-style: italic;
+        }
+
+        .chart-intro {
+          color: #475569;
+          font-size: 0.9rem;
+          margin: 0 0 0.5rem;
+          line-height: 1.4;
+        }
+
+        .chart-explanation {
+          background: #f8fafc;
+          padding: 0.75rem 1rem;
+          border-radius: 0.5rem;
+          margin-top: 1rem;
+        }
+
+        .chart-explanation p {
+          margin: 0;
+          font-size: 0.85rem;
+          color: #475569;
+        }
+
+        .section-intro {
+          color: #475569;
+          font-size: 0.9rem;
+          margin: 0 0 0.5rem;
+          line-height: 1.4;
+        }
+
+        .stat-help {
+          display: block;
+          font-size: 0.65rem;
+          color: #94a3b8;
+          margin-top: 0.25rem;
+        }
+
+        .breakdown-intro {
+          color: #64748b;
+          font-size: 0.85rem;
+          margin: 0 0 0.75rem;
+        }
+
+        .rec-intro {
+          color: #64748b;
+          font-size: 0.85rem;
+          margin: 0 0 0.5rem;
+        }
+
+        /* Pet Lookup Styles */
+        .pet-lookup-section {
+          background: white;
+          border-radius: 1rem;
+          padding: 1.5rem;
+          margin-bottom: 2rem;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .pet-lookup-section h3 {
+          margin: 0 0 0.5rem;
+          font-size: 1.1rem;
+          color: #1e293b;
+        }
+
+        .lookup-container {
+          position: relative;
+        }
+
+        .search-box {
+          position: relative;
+          display: flex;
+          align-items: center;
+        }
+
+        .pet-search-input {
+          width: 100%;
+          padding: 0.875rem 1rem;
+          padding-right: 2.5rem;
+          font-size: 1rem;
+          border: 2px solid #e2e8f0;
+          border-radius: 0.75rem;
+          outline: none;
+          transition: border-color 0.2s;
+        }
+
+        .pet-search-input:focus {
+          border-color: #8b5cf6;
+        }
+
+        .clear-search {
+          position: absolute;
+          right: 0.75rem;
+          background: #e2e8f0;
+          border: none;
+          width: 24px;
+          height: 24px;
+          border-radius: 50%;
+          cursor: pointer;
+          font-size: 1rem;
+          color: #64748b;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .clear-search:hover {
+          background: #cbd5e1;
+        }
+
+        .search-results {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          right: 0;
+          background: white;
+          border: 1px solid #e2e8f0;
+          border-radius: 0.75rem;
+          margin-top: 0.5rem;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+          z-index: 50;
+          max-height: 400px;
+          overflow-y: auto;
+        }
+
+        .search-result-item {
+          display: grid;
+          grid-template-columns: 2fr 1.5fr 1fr;
+          gap: 1rem;
+          padding: 1rem;
+          cursor: pointer;
+          border-bottom: 1px solid #f1f5f9;
+          transition: background 0.15s;
+          align-items: center;
+        }
+
+        .search-result-item:last-child {
+          border-bottom: none;
+        }
+
+        .search-result-item:hover {
+          background: #f8fafc;
+        }
+
+        .search-result-item.high { border-left: 4px solid #ef4444; }
+        .search-result-item.elevated { border-left: 4px solid #f59e0b; }
+        .search-result-item.moderate { border-left: 4px solid #3b82f6; }
+        .search-result-item.low { border-left: 4px solid #22c55e; }
+
+        .result-main {
+          display: flex;
+          flex-direction: column;
+        }
+
+        .search-result-item .result-name {
+          font-weight: 600;
+          color: #1e293b;
+        }
+
+        .result-risk {
+          font-size: 0.75rem;
+          font-weight: 600;
+          text-transform: capitalize;
+        }
+
+        .result-risk.high { color: #dc2626; }
+        .result-risk.elevated { color: #d97706; }
+        .result-risk.moderate { color: #2563eb; }
+        .result-risk.low { color: #16a34a; }
+
+        .result-stats {
+          display: flex;
+          flex-direction: column;
+          font-size: 0.85rem;
+        }
+
+        .result-connections {
+          color: #64748b;
+        }
+
+        .result-risk-pct {
+          font-weight: 600;
+          color: #7c3aed;
+        }
+
+        .result-vacc {
+          font-size: 0.8rem;
+          font-weight: 500;
+          text-align: right;
+        }
+
+        .result-vacc.current { color: #16a34a; }
+        .result-vacc.due_soon { color: #d97706; }
+        .result-vacc.overdue { color: #dc2626; }
+        .result-vacc.unknown { color: #64748b; }
+
+        .no-results {
+          padding: 1rem;
+          text-align: center;
+          color: #64748b;
+          font-size: 0.9rem;
+          background: #f8fafc;
+          border-radius: 0.5rem;
+          margin-top: 0.5rem;
         }
       `}</style>
     </div>

@@ -35,6 +35,17 @@ interface PopulationStats {
   topConditionsAfterDrop: { condition: string; count: number; percentage: number }[];
 }
 
+interface PetActivityProfile {
+  petId: string;
+  petName: string;
+  breed: string;
+  recentAvg: number;
+  previousAvg: number;
+  changePercent: number;
+  status: 'healthy' | 'slight_drop' | 'alert';
+  daysOfData: number;
+}
+
 export function ActivityEarlyWarning() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +53,12 @@ export function ActivityEarlyWarning() {
   const [populationStats, setPopulationStats] = useState<PopulationStats | null>(null);
   const [selectedAlert, setSelectedAlert] = useState<PetActivityAlert | null>(null);
   const [filterRisk, setFilterRisk] = useState<'all' | 'high' | 'medium'>('all');
+
+  // Pet lookup state
+  const [petSearch, setPetSearch] = useState('');
+  const [allPetProfiles, setAllPetProfiles] = useState<PetActivityProfile[]>([]);
+  const [petSearchResults, setPetSearchResults] = useState<PetActivityProfile[]>([]);
+  const [selectedPetProfile, setSelectedPetProfile] = useState<PetActivityProfile | null>(null);
 
   useEffect(() => {
     loadData();
@@ -51,20 +68,20 @@ export function ActivityEarlyWarning() {
     try {
       setLoading(true);
 
-      // Use pagination to fetch ALL data
+      // Use pagination with limits to prevent hanging (pitpat_daily_summaries has 1M+ rows)
       const [activityResult, vetResult, petsResult] = await Promise.all([
         fetchAllRows<{ dog_id: string; date: string; total_active_minutes: number; goal_percentage: number }>(
           'pitpat_daily_summaries',
           'dog_id, date, total_active_minutes, goal_percentage',
-          { orderBy: 'date', ascending: false }
+          { orderBy: 'date', ascending: false, maxRows: 50000 } // Recent activity only
         ),
         fetchAllRows<{ pet_id: string; visit_date: string; visit_type: string; primary_diagnosis: string; condition_category: string; pre_visit_activity_drop: boolean; activity_drop_percent: number; activity_drop_days_before: number }>(
           'vet_records_extra',
           'pet_id, visit_date, visit_type, primary_diagnosis, condition_category, pre_visit_activity_drop, activity_drop_percent, activity_drop_days_before'
         ),
-        fetchAllRows<{ pet_id: string; name: string; breed: string }>(
-          'pitpat_pets',
-          'pet_id, name, breed'
+        fetchAllRows<{ dog_id: string; name: string; breed: string }>(
+          'pitpat_dogs',
+          'dog_id, name, breed'
         )
       ]);
 
@@ -81,10 +98,10 @@ export function ActivityEarlyWarning() {
         throw new Error('No activity or pet data found. Run the data seed script.');
       }
 
-      // Build pet info map
+      // Build pet info map (pitpat_dogs uses dog_id)
       const petInfo = new Map<string, { name: string; breed: string }>();
       pets.forEach(p => {
-        petInfo.set(p.pet_id, { name: p.name || 'Unknown', breed: p.breed || 'Unknown' });
+        petInfo.set(String(p.dog_id), { name: p.name || 'Unknown', breed: p.breed || 'Unknown' });
       });
 
       // Group activity by pet
@@ -212,12 +229,63 @@ export function ActivityEarlyWarning() {
         topConditionsAfterDrop: topConditions
       });
 
+      // Build all pet profiles for lookup feature
+      const profiles: PetActivityProfile[] = [];
+      activityByPet.forEach((records, petId) => {
+        if (records.length < 7) return; // Need at least a week of data
+
+        records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+        const recentDays = records.slice(0, 7);
+        const previousDays = records.slice(7, 14);
+
+        const recentAvg = recentDays.reduce((s, r) => s + r.minutes, 0) / recentDays.length;
+        const previousAvg = previousDays.length > 0
+          ? previousDays.reduce((s, r) => s + r.minutes, 0) / previousDays.length
+          : recentAvg;
+
+        const changePercent = previousAvg > 0 ? ((recentAvg - previousAvg) / previousAvg) * 100 : 0;
+
+        let status: 'healthy' | 'slight_drop' | 'alert' = 'healthy';
+        if (changePercent <= -20) status = 'alert';
+        else if (changePercent <= -10) status = 'slight_drop';
+
+        const info = petInfo.get(petId) || { name: 'Unknown', breed: 'Unknown' };
+
+        profiles.push({
+          petId,
+          petName: info.name,
+          breed: info.breed,
+          recentAvg: Math.round(recentAvg),
+          previousAvg: Math.round(previousAvg),
+          changePercent: Math.round(changePercent),
+          status,
+          daysOfData: records.length
+        });
+      });
+
+      setAllPetProfiles(profiles);
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load data');
     } finally {
       setLoading(false);
     }
   }
+
+  // Pet search effect
+  useEffect(() => {
+    if (petSearch.length < 2) {
+      setPetSearchResults([]);
+      return;
+    }
+    const searchLower = petSearch.toLowerCase();
+    const results = allPetProfiles.filter(p =>
+      p.petName.toLowerCase().includes(searchLower) ||
+      p.breed.toLowerCase().includes(searchLower)
+    ).slice(0, 8);
+    setPetSearchResults(results);
+  }, [petSearch, allPetProfiles]);
 
   const filteredAlerts = alerts.filter(a => {
     if (filterRisk === 'all') return true;
@@ -253,8 +321,31 @@ export function ActivityEarlyWarning() {
     <div className="app-container early-warning">
       <header className="app-header">
         <h1>Activity Early Warning</h1>
-        <p className="subtitle">Detecting health issues before they become emergencies</p>
+        <p className="subtitle">Know your pet is getting sick before symptoms appear</p>
       </header>
+
+      {/* Data Fusion Explainer - THE KEY VALUE PROP */}
+      <section className="data-fusion">
+        <div className="fusion-equation">
+          <div className="data-source">
+            <span className="source-name">Daily Activity Data</span>
+            <span className="source-detail">{populationStats?.totalPetsMonitored.toLocaleString() || '—'} pets tracked</span>
+          </div>
+          <div className="fusion-plus">+</div>
+          <div className="data-source">
+            <span className="source-name">Vet Visit Records</span>
+            <span className="source-detail">Illness diagnoses</span>
+          </div>
+          <div className="fusion-equals">=</div>
+          <div className="data-result">
+            <span className="result-name">Early Warning Before Illness</span>
+          </div>
+        </div>
+        <p className="fusion-explanation">
+          <strong>Previously impossible:</strong> Activity trackers can't tell if your dog is sick. Vets only see problems after they happen.
+          By linking activity patterns to illness visits, we discovered: <em>activity drops predict vet visits days in advance.</em>
+        </p>
+      </section>
 
       {/* The Big Insight */}
       {populationStats && (
@@ -264,33 +355,132 @@ export function ActivityEarlyWarning() {
             <div className="insight-text">
               <h2>Activity drops predict illness</h2>
               <p>
-                Of pets that had an illness vet visit, {Math.round(populationStats.correlationStrength)}% showed
-                an activity drop in the preceding days. Average warning time:{' '}
-                <strong>{Math.round(populationStats.avgDaysWarning)} days</strong>.
+                Of pets that had an illness-related vet visit, {Math.round(populationStats.correlationStrength)}% showed
+                a significant activity drop in the days before. This gives an average of{' '}
+                <strong>{Math.round(populationStats.avgDaysWarning)} days warning</strong> before symptoms become serious.
+              </p>
+              <p className="insight-definition">
+                "Activity drop" = 15%+ reduction in daily activity compared to the pet's normal baseline.
               </p>
             </div>
           </div>
         </section>
       )}
 
+      {/* Pet Lookup Section - NEW INTERACTIVE FEATURE */}
+      <section className="pet-lookup-section">
+        <h3>🔍 Check Your Pet's Activity</h3>
+        <p className="lookup-intro">Search for your pet to see their current activity status and any early warning signs.</p>
+
+        <div className="pet-search-container">
+          <input
+            type="text"
+            placeholder="Search by pet name or breed..."
+            value={petSearch}
+            onChange={e => { setPetSearch(e.target.value); setSelectedPetProfile(null); }}
+            className="pet-search-input"
+          />
+        </div>
+
+        {petSearchResults.length > 0 && !selectedPetProfile && (
+          <div className="pet-results">
+            {petSearchResults.map(pet => (
+              <div
+                key={pet.petId}
+                className={`pet-result-item ${pet.status}`}
+                onClick={() => { setSelectedPetProfile(pet); setPetSearch(''); setPetSearchResults([]); }}
+              >
+                <span className="pet-result-name">{pet.petName}</span>
+                <span className="pet-result-breed">{pet.breed}</span>
+                <span className={`pet-result-status ${pet.status}`}>
+                  {pet.status === 'healthy' && '✓ Normal'}
+                  {pet.status === 'slight_drop' && '⚠ Slight Drop'}
+                  {pet.status === 'alert' && '🔴 Alert'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {selectedPetProfile && (
+          <div className={`selected-pet-card ${selectedPetProfile.status}`}>
+            <div className="selected-pet-header">
+              <div>
+                <h4>{selectedPetProfile.petName}</h4>
+                <span className="pet-breed">{selectedPetProfile.breed}</span>
+              </div>
+              <button className="close-btn" onClick={() => setSelectedPetProfile(null)}>×</button>
+            </div>
+
+            <div className={`status-badge ${selectedPetProfile.status}`}>
+              {selectedPetProfile.status === 'healthy' && '✓ Activity Normal'}
+              {selectedPetProfile.status === 'slight_drop' && '⚠ Slight Activity Drop'}
+              {selectedPetProfile.status === 'alert' && '🔴 Significant Activity Drop'}
+            </div>
+
+            <div className="activity-comparison">
+              <div className="activity-stat">
+                <span className="value">{selectedPetProfile.previousAvg}</span>
+                <span className="label">Previous avg (mins/day)</span>
+              </div>
+              <div className="activity-arrow">→</div>
+              <div className="activity-stat">
+                <span className="value">{selectedPetProfile.recentAvg}</span>
+                <span className="label">Recent avg (mins/day)</span>
+              </div>
+              <div className={`change-indicator ${selectedPetProfile.changePercent < 0 ? 'down' : 'up'}`}>
+                {selectedPetProfile.changePercent > 0 ? '+' : ''}{selectedPetProfile.changePercent}%
+              </div>
+            </div>
+
+            {selectedPetProfile.status === 'alert' && (
+              <div className="alert-message">
+                <strong>Recommendation:</strong> {selectedPetProfile.petName}'s activity has dropped significantly.
+                Consider monitoring for other symptoms and scheduling a vet checkup if the drop continues.
+              </div>
+            )}
+
+            {selectedPetProfile.status === 'slight_drop' && (
+              <div className="warning-message">
+                <strong>Note:</strong> {selectedPetProfile.petName}'s activity is slightly lower than usual.
+                This may be normal variation, but keep an eye on it for the next few days.
+              </div>
+            )}
+
+            {selectedPetProfile.status === 'healthy' && (
+              <div className="healthy-message">
+                ✓ <strong>{selectedPetProfile.petName}</strong>'s activity is within normal range. No concerns at this time.
+              </div>
+            )}
+
+            <div className="data-note">Based on {selectedPetProfile.daysOfData} days of activity data</div>
+          </div>
+        )}
+      </section>
+
       {/* Current Status */}
       <section className="current-status">
+        <p className="status-intro">Real-time monitoring status across all tracked pets.</p>
         <div className="status-cards">
           <div className="status-card">
             <span className="status-number">{populationStats?.totalPetsMonitored.toLocaleString()}</span>
             <span className="status-label">Pets monitored</span>
+            <span className="status-help">With activity data this week</span>
           </div>
           <div className="status-card alert">
             <span className="status-number">{alerts.filter(a => a.riskLevel === 'high').length}</span>
             <span className="status-label">High-risk alerts</span>
+            <span className="status-help">30%+ drop or 5+ consecutive days</span>
           </div>
           <div className="status-card warning">
             <span className="status-number">{alerts.filter(a => a.riskLevel === 'medium').length}</span>
             <span className="status-label">Medium-risk alerts</span>
+            <span className="status-help">20%+ drop or 3+ days</span>
           </div>
           <div className="status-card">
             <span className="status-number">{alerts.length}</span>
             <span className="status-label">Total activity drops</span>
+            <span className="status-help">All drops 15%+ from baseline</span>
           </div>
         </div>
       </section>
@@ -298,17 +488,23 @@ export function ActivityEarlyWarning() {
       {/* What Happens After a Drop */}
       {populationStats && populationStats.topConditionsAfterDrop.length > 0 && (
         <section className="conditions-section">
-          <h3>What typically follows an activity drop?</h3>
-          <p className="section-note">Based on historical patterns when activity drops preceded vet visits</p>
+          <h3>What conditions do activity drops predict?</h3>
+          <p className="section-intro">
+            When we see an activity drop followed by a vet visit, here are the most common diagnoses.
+            This helps you know what to watch for.
+          </p>
           <div className="conditions-list">
             {populationStats.topConditionsAfterDrop.map((c, i) => (
               <div key={i} className="condition-item">
                 <div className="condition-bar" style={{ width: `${c.percentage}%` }} />
                 <span className="condition-name">{c.condition}</span>
-                <span className="condition-percent">{c.percentage}%</span>
+                <span className="condition-percent">{c.percentage}% of cases</span>
               </div>
             ))}
           </div>
+          <p className="conditions-note">
+            Note: Many activity drops are temporary and don't lead to illness. These percentages show what happens when drops do precede a vet visit.
+          </p>
         </section>
       )}
 
@@ -394,24 +590,31 @@ export function ActivityEarlyWarning() {
                 <div className="modal-stat">
                   <span className="stat-value">↓ {selectedAlert.dropPercent}%</span>
                   <span className="stat-label">Activity drop</span>
+                  <span className="stat-help">Compared to normal baseline</span>
                 </div>
                 <div className="modal-stat">
                   <span className="stat-value">{selectedAlert.daysInDrop} days</span>
                   <span className="stat-label">Duration</span>
+                  <span className="stat-help">Consecutive low-activity days</span>
                 </div>
                 <div className="modal-stat">
                   <span className="stat-value">{selectedAlert.previousActivityAvg} → {selectedAlert.currentActivityAvg}</span>
-                  <span className="stat-label">Mins/day change</span>
+                  <span className="stat-label">Minutes/day</span>
+                  <span className="stat-help">Before vs. now</span>
                 </div>
                 <div className="modal-stat">
                   <span className="stat-value">{selectedAlert.historicalAccuracy}%</span>
-                  <span className="stat-label">Pattern accuracy</span>
+                  <span className="stat-label">Prediction rate</span>
+                  <span className="stat-help">% of drops that preceded illness</span>
                 </div>
               </div>
 
               <div className="modal-prediction">
                 <h4>What this pattern predicts</h4>
                 <p>{selectedAlert.predictedOutcome}</p>
+                <p className="prediction-note">
+                  Prediction based on historical patterns from {populationStats?.dropsLeadingToVetVisit.toLocaleString()} similar cases.
+                </p>
               </div>
 
               <div className="modal-action">
@@ -427,12 +630,16 @@ export function ActivityEarlyWarning() {
               </div>
 
               <div className="modal-context">
-                <h4>Why this matters</h4>
+                <h4>Why early detection matters</h4>
                 <p>
                   In our data, {selectedAlert.historicalAccuracy}% of illness-related vet visits were preceded
-                  by activity drops like this. Catching issues early typically results in better outcomes
-                  and lower treatment costs.
+                  by activity drops. Catching issues early typically results in:
                 </p>
+                <ul className="benefits-list">
+                  <li>Better treatment outcomes</li>
+                  <li>Lower vet costs (early problems are cheaper to treat)</li>
+                  <li>Less discomfort for your pet</li>
+                </ul>
               </div>
             </div>
           </div>
@@ -444,22 +651,22 @@ export function ActivityEarlyWarning() {
         <h3>How Early Warning Works</h3>
         <div className="steps">
           <div className="step">
-            <div className="step-icon">📊</div>
+            <div className="step-number">1</div>
             <h4>Continuous monitoring</h4>
             <p>We track daily activity from activity collars across thousands of pets.</p>
           </div>
           <div className="step">
-            <div className="step-icon">📉</div>
+            <div className="step-number">2</div>
             <h4>Pattern detection</h4>
             <p>We compare recent activity to baseline and flag significant drops.</p>
           </div>
           <div className="step">
-            <div className="step-icon">🔗</div>
+            <div className="step-number">3</div>
             <h4>Outcome correlation</h4>
             <p>By linking activity data to vet visits and claims, we know what drops predict.</p>
           </div>
           <div className="step">
-            <div className="step-icon">⚡</div>
+            <div className="step-number">4</div>
             <h4>Early action</h4>
             <p>You get warned days before problems become emergencies.</p>
           </div>
@@ -492,11 +699,98 @@ export function ActivityEarlyWarning() {
         .app-header h1 {
           font-size: 2rem;
           margin: 0 0 0.5rem;
+          color: #FFFFFF;
+          font-weight: 700;
         }
 
         .subtitle {
-          color: #64748b;
+          color: #C4B5CD;
           margin: 0;
+          font-weight: 500;
+        }
+
+        /* Data Fusion Section */
+        .data-fusion {
+          background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+          border-radius: 1rem;
+          padding: 2rem;
+          margin-bottom: 2rem;
+          color: white;
+        }
+
+        .fusion-equation {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 1rem;
+          flex-wrap: wrap;
+          margin-bottom: 1.5rem;
+        }
+
+        .data-source {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background: rgba(255,255,255,0.1);
+          padding: 1rem 1.25rem;
+          border-radius: 0.75rem;
+          min-width: 140px;
+        }
+
+        .source-name {
+          font-weight: 600;
+          font-size: 0.9rem;
+          text-align: center;
+          color: #fff;
+        }
+
+        .source-detail {
+          font-size: 0.75rem;
+          opacity: 0.7;
+          margin-top: 0.25rem;
+        }
+
+        .fusion-plus, .fusion-equals {
+          font-size: 1.5rem;
+          font-weight: 700;
+          color: #fca5a5;
+        }
+
+        .data-result {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+          padding: 1rem 1.25rem;
+          border-radius: 0.75rem;
+          min-width: 180px;
+        }
+
+        .result-name {
+          font-weight: 700;
+          font-size: 0.95rem;
+          text-align: center;
+          color: #fff;
+        }
+
+        .fusion-explanation {
+          text-align: center;
+          font-size: 0.95rem;
+          opacity: 0.9;
+          margin: 0;
+          max-width: 600px;
+          margin: 0 auto;
+          line-height: 1.5;
+        }
+
+        .fusion-explanation strong {
+          color: #fbbf24;
+        }
+
+        .fusion-explanation em {
+          color: #fca5a5;
         }
 
         .hero-insight {
@@ -591,6 +885,8 @@ export function ActivityEarlyWarning() {
 
         .conditions-section h3 {
           margin: 0 0 0.25rem;
+          color: #1e293b;
+          font-weight: 600;
         }
 
         .section-note {
@@ -620,16 +916,18 @@ export function ActivityEarlyWarning() {
           left: 0;
           top: 0;
           bottom: 0;
-          background: #fee2e2;
+          background: linear-gradient(90deg, #f87171, #fca5a5);
           border-radius: 0.5rem;
           z-index: 0;
         }
 
         .condition-name {
           flex: 1;
-          font-weight: 500;
+          font-weight: 600;
           z-index: 1;
           text-transform: capitalize;
+          color: #7f1d1d;
+          text-shadow: 0 1px 0 rgba(255,255,255,0.5);
         }
 
         .condition-percent {
@@ -653,6 +951,8 @@ export function ActivityEarlyWarning() {
 
         .alerts-header h3 {
           margin: 0;
+          color: #FFFFFF;
+          font-weight: 600;
         }
 
         .filter-buttons {
@@ -936,6 +1236,8 @@ export function ActivityEarlyWarning() {
         .how-it-works h3 {
           margin: 0 0 1.5rem;
           text-align: center;
+          color: #1e293b;
+          font-weight: 600;
         }
 
         .steps {
@@ -954,9 +1256,18 @@ export function ActivityEarlyWarning() {
           text-align: center;
         }
 
-        .step-icon {
-          font-size: 2rem;
-          margin-bottom: 0.5rem;
+        .step-number {
+          width: 2.5rem;
+          height: 2.5rem;
+          border-radius: 50%;
+          background: #0891b2;
+          color: white;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 700;
+          font-size: 1.25rem;
+          margin: 0 auto 0.75rem;
         }
 
         .step h4 {
@@ -1014,6 +1325,310 @@ export function ActivityEarlyWarning() {
           border-radius: 0.5rem;
           cursor: pointer;
           margin-top: 1rem;
+        }
+
+        /* Clarity enhancement styles */
+        .insight-definition {
+          font-size: 0.85rem;
+          opacity: 0.85;
+          margin-top: 0.75rem;
+          font-style: italic;
+        }
+
+        .status-intro {
+          color: #C4B5CD;
+          font-size: 0.9rem;
+          margin: 0 0 1rem;
+          text-align: center;
+        }
+
+        .status-help {
+          display: block;
+          font-size: 0.65rem;
+          color: #94a3b8;
+          margin-top: 0.35rem;
+        }
+
+        .section-intro {
+          color: #475569;
+          font-size: 0.9rem;
+          margin: 0 0 1rem;
+          line-height: 1.4;
+        }
+
+        .conditions-note {
+          color: #64748b;
+          font-size: 0.8rem;
+          margin: 1rem 0 0;
+          font-style: italic;
+        }
+
+        .stat-help {
+          display: block;
+          font-size: 0.65rem;
+          color: #94a3b8;
+          margin-top: 0.25rem;
+        }
+
+        .prediction-note {
+          font-size: 0.8rem;
+          color: #64748b;
+          margin-top: 0.5rem;
+          font-style: italic;
+        }
+
+        .benefits-list {
+          margin: 0.75rem 0 0 1.25rem;
+          padding: 0;
+          color: #475569;
+          font-size: 0.9rem;
+        }
+
+        .benefits-list li {
+          margin-bottom: 0.35rem;
+        }
+
+        /* Pet Lookup Section Styles */
+        .pet-lookup-section {
+          background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+          border: 2px solid #f59e0b;
+          border-radius: 1rem;
+          padding: 1.5rem;
+          margin-bottom: 2rem;
+        }
+
+        .pet-lookup-section h3 {
+          margin: 0 0 0.5rem;
+          color: #92400e;
+          font-size: 1.25rem;
+        }
+
+        .lookup-intro {
+          color: #a16207;
+          font-size: 0.9rem;
+          margin: 0 0 1rem;
+        }
+
+        .pet-search-container {
+          position: relative;
+        }
+
+        .pet-search-input {
+          width: 100%;
+          padding: 1rem;
+          font-size: 1rem;
+          border: 2px solid #f59e0b;
+          border-radius: 0.5rem;
+          outline: none;
+          background: white;
+        }
+
+        .pet-search-input:focus {
+          border-color: #d97706;
+          box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+        }
+
+        .pet-results {
+          margin-top: 0.5rem;
+          background: white;
+          border: 1px solid #e2e8f0;
+          border-radius: 0.5rem;
+          overflow: hidden;
+          box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .pet-result-item {
+          padding: 0.75rem 1rem;
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+          cursor: pointer;
+          border-bottom: 1px solid #f1f5f9;
+          transition: background 0.2s;
+        }
+
+        .pet-result-item:last-child {
+          border-bottom: none;
+        }
+
+        .pet-result-item:hover {
+          background: #fffbeb;
+        }
+
+        .pet-result-name {
+          font-weight: 600;
+          color: #1e293b;
+        }
+
+        .pet-result-breed {
+          color: #64748b;
+          font-size: 0.85rem;
+        }
+
+        .pet-result-status {
+          margin-left: auto;
+          font-size: 0.8rem;
+          font-weight: 600;
+        }
+
+        .pet-result-status.healthy { color: #16a34a; }
+        .pet-result-status.slight_drop { color: #d97706; }
+        .pet-result-status.alert { color: #dc2626; }
+
+        .selected-pet-card {
+          margin-top: 1rem;
+          background: white;
+          border-radius: 0.75rem;
+          padding: 1.25rem;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .selected-pet-card.alert {
+          border: 2px solid #ef4444;
+        }
+
+        .selected-pet-card.slight_drop {
+          border: 2px solid #f59e0b;
+        }
+
+        .selected-pet-card.healthy {
+          border: 2px solid #22c55e;
+        }
+
+        .selected-pet-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          margin-bottom: 1rem;
+        }
+
+        .selected-pet-header h4 {
+          margin: 0;
+          font-size: 1.25rem;
+          color: #1e293b;
+        }
+
+        .pet-breed {
+          color: #64748b;
+          font-size: 0.9rem;
+        }
+
+        .close-btn {
+          background: none;
+          border: none;
+          font-size: 1.5rem;
+          color: #94a3b8;
+          cursor: pointer;
+          padding: 0;
+          line-height: 1;
+        }
+
+        .status-badge {
+          display: inline-block;
+          padding: 0.5rem 1rem;
+          border-radius: 0.5rem;
+          font-weight: 600;
+          margin-bottom: 1rem;
+        }
+
+        .status-badge.healthy {
+          background: #dcfce7;
+          color: #166534;
+        }
+
+        .status-badge.slight_drop {
+          background: #fef3c7;
+          color: #92400e;
+        }
+
+        .status-badge.alert {
+          background: #fee2e2;
+          color: #991b1b;
+        }
+
+        .activity-comparison {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 1rem;
+          background: #f8fafc;
+          padding: 1rem;
+          border-radius: 0.5rem;
+          margin-bottom: 1rem;
+        }
+
+        .activity-stat {
+          text-align: center;
+        }
+
+        .activity-stat .value {
+          display: block;
+          font-size: 1.5rem;
+          font-weight: 700;
+          color: #1e293b;
+        }
+
+        .activity-stat .label {
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+
+        .activity-arrow {
+          font-size: 1.5rem;
+          color: #94a3b8;
+        }
+
+        .change-indicator {
+          font-size: 1.25rem;
+          font-weight: 700;
+          padding: 0.25rem 0.75rem;
+          border-radius: 0.5rem;
+        }
+
+        .change-indicator.down {
+          background: #fee2e2;
+          color: #dc2626;
+        }
+
+        .change-indicator.up {
+          background: #dcfce7;
+          color: #16a34a;
+        }
+
+        .alert-message {
+          background: #fee2e2;
+          border: 1px solid #ef4444;
+          color: #991b1b;
+          padding: 1rem;
+          border-radius: 0.5rem;
+          font-size: 0.9rem;
+          margin-bottom: 1rem;
+        }
+
+        .warning-message {
+          background: #fef3c7;
+          border: 1px solid #f59e0b;
+          color: #92400e;
+          padding: 1rem;
+          border-radius: 0.5rem;
+          font-size: 0.9rem;
+          margin-bottom: 1rem;
+        }
+
+        .healthy-message {
+          background: #dcfce7;
+          border: 1px solid #22c55e;
+          color: #166534;
+          padding: 1rem;
+          border-radius: 0.5rem;
+          font-size: 0.9rem;
+          margin-bottom: 1rem;
+        }
+
+        .data-note {
+          text-align: center;
+          font-size: 0.75rem;
+          color: #94a3b8;
         }
       `}</style>
     </div>

@@ -241,7 +241,8 @@ async function fetchExistingData(): Promise<{
   console.log("📡 Fetching existing cross-company data...");
 
   const [
-    pitpatPets,
+    pitpatDogs,
+    pitpatUsers,
     waggelCustomers,
     joiiTriages,
     waggelPolicies,
@@ -249,7 +250,8 @@ async function fetchExistingData(): Promise<{
     pitpatActivity,
     joiiConsultations,
   ] = await Promise.all([
-    supabase.from("pitpat_pets").select("pet_id, owner_email").limit(2000),
+    supabase.from("pitpat_dogs").select("dog_id, user_id, name, breed").limit(15000),
+    supabase.from("pitpat_users").select("user_id, email").limit(15000),
     supabase.from("waggel_customers").select("customer_id, email").limit(2000),
     supabase.from("joii_ai_triage_sessions").select("*").limit(10000),
     supabase.from("waggel_policies").select("customer_id, excess_amount").limit(2000),
@@ -258,10 +260,20 @@ async function fetchExistingData(): Promise<{
     supabase.from("joii_consultations").select("*").limit(5000),
   ]);
 
+  // Build user email lookup
+  const userEmails = new Map<string, string>();
+  pitpatUsers.data?.forEach((u) => {
+    if (u.user_id && u.email) {
+      userEmails.set(u.user_id, u.email.toLowerCase());
+    }
+  });
+
+  // Join pitpat_dogs with pitpat_users to get pet_id + owner_email
   const pets: Array<{ pet_id: string; owner_email: string }> = [];
-  pitpatPets.data?.forEach((p) => {
-    if (p.pet_id && p.owner_email) {
-      pets.push({ pet_id: p.pet_id, owner_email: p.owner_email.toLowerCase() });
+  pitpatDogs.data?.forEach((d) => {
+    const email = userEmails.get(d.user_id);
+    if (d.dog_id && email) {
+      pets.push({ pet_id: d.dog_id, owner_email: email });
     }
   });
 
@@ -803,8 +815,37 @@ function generateVaccinations(ctx: PetContext): any[] {
 // MAIN EXECUTION
 // ============================================
 
+async function clearExistingExtraData() {
+  console.log("🧹 Clearing existing _extra tables...");
+
+  const tables = [
+    'breeder_lineage_extra',
+    'vet_records_extra',
+    'purchases_extra',
+    'nutrition_extra',
+    'training_extra',
+    'social_connections_extra',
+    'vaccinations_extra',
+    'media_extra'
+  ];
+
+  for (const table of tables) {
+    const { error } = await supabase.from(table).delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    if (error) {
+      console.log(`   ⚠️  Could not clear ${table}: ${error.message}`);
+    } else {
+      console.log(`   ✓ Cleared ${table}`);
+    }
+  }
+  console.log("");
+}
+
 async function main() {
   console.log("🚀 COMPANION PLATFORM: Correlated Data Generator v2\n");
+
+  // Clear existing data first
+  await clearExistingExtraData();
+
   console.log("📊 Built-in correlations:");
   console.log(`   - Activity drops ${(CORRELATIONS.activityDropBeforeVetVisit * 100).toFixed(0)}% before illness visits`);
   console.log(`   - Premium food reduces GI issues by ${(CORRELATIONS.premiumFoodReducesGI * 100).toFixed(0)}%`);
@@ -813,17 +854,24 @@ async function main() {
   console.log(`   - Each 5 social connections = +${(CORRELATIONS.socialContactsKennelCough * 100).toFixed(0)}% kennel cough risk`);
   console.log(`   - Positive training = ${(CORRELATIONS.positiveTrainingReducesAnxiety * 100).toFixed(0)}% fewer anxiety issues\n`);
 
-  const { pets, ownerProfiles, crossCompanyData } = await fetchExistingData();
+  const { pets: allPets, ownerProfiles, crossCompanyData } = await fetchExistingData();
 
-  if (pets.length === 0) {
-    console.log("⚠️  No existing pets found. Generating sample data...");
-    for (let i = 0; i < 500; i++) {
-      pets.push({ pet_id: `sample_pet_${i}`, owner_email: `owner${i}@example.com` });
-    }
+  if (allPets.length === 0) {
+    console.error("❌ No existing pets found in pitpat_dogs. Run the original company data generator first.");
+    process.exit(1);
+  }
+
+  // Limit to 2000 pets to keep data size reasonable
+  // (14,509 pets × 180 nutrition days = 2.6M records would be too much)
+  const MAX_PETS = 2000;
+  const pets = allPets.slice(0, MAX_PETS);
+
+  console.log(`\n📝 Generating correlated data for ${pets.length} of ${allPets.length} pets...`);
+  if (pets.length < allPets.length) {
+    console.log(`   (Limited to ${MAX_PETS} pets to keep data manageable)\n`);
   }
 
   const allPetIds = pets.map(p => p.pet_id);
-  console.log(`\n📝 Generating correlated data for ${pets.length} pets...\n`);
 
   const BATCH_SIZE = 50;
   const batches = [];

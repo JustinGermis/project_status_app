@@ -230,6 +230,26 @@ export function AppsIndex() {
               <span style={{ fontSize: '14px' }}>Internal Tools</span>
             </div>
           </div>
+
+          {/* Link to Companion */}
+          <Link to="/" style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            marginTop: '24px',
+            padding: '12px 24px',
+            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+            color: 'white',
+            borderRadius: '8px',
+            textDecoration: 'none',
+            fontWeight: 600,
+            fontSize: '14px',
+            boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
+          }}>
+            <Heart size={18} />
+            Open Companion App
+            <ArrowRight size={16} />
+          </Link>
         </div>
 
         {/* Customer-Facing Apps */}

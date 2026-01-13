@@ -52,6 +52,10 @@ export function UnderwritingIntelligence() {
   const [selectedProfile, setSelectedProfile] = useState<RiskProfile | null>(null);
   const [filterTier, setFilterTier] = useState<string>('all');
 
+  // Policy lookup state
+  const [policySearch, setPolicySearch] = useState('');
+  const [searchResults, setSearchResults] = useState<RiskProfile[]>([]);
+
   useEffect(() => {
     loadData();
   }, []);
@@ -60,15 +64,16 @@ export function UnderwritingIntelligence() {
     try {
       setLoading(true);
 
-      // Use pagination to fetch ALL data from all sources
+      // Use pagination with limits to prevent hanging on huge tables
       const [
         petsResult, claimsResult, activityResult, nutritionResult,
         trainingResult, socialResult, lineageResult, vaccinationsResult
       ] = await Promise.all([
-        fetchAllRows<{ pet_id: string; name: string; breed: string }>('pitpat_pets', 'pet_id, name, breed'),
-        fetchAllRows<{ pet_id: string; settlement_amount: string; condition_category: string }>('waggel_claims', 'pet_id, settlement_amount, condition_category'),
-        fetchAllRows<{ dog_id: string; total_active_minutes: number }>('pitpat_daily_summaries', 'dog_id, total_active_minutes'),
-        fetchAllRows<{ pet_id: string; food_brand: string; food_type: string }>('nutrition_extra', 'pet_id, food_brand, food_type'),
+        fetchAllRows<{ dog_id: string; name: string; breed: string }>('pitpat_dogs', 'dog_id, name, breed'),
+        // Use vet_records_extra instead of waggel_claims (they share pet_ids with other _extra tables)
+        fetchAllRows<{ pet_id: string; total_cost: number; condition_category: string }>('vet_records_extra', 'pet_id, total_cost, condition_category'),
+        fetchAllRows<{ dog_id: string; baseline_activity_mins: number }>('pitpat_dogs', 'dog_id, baseline_activity_mins'), // Use baseline instead of 1M daily rows
+        fetchAllRows<{ pet_id: string; food_brand: string; food_type: string }>('nutrition_extra', 'pet_id, food_brand, food_type', { maxRows: 15000 }),
         fetchAllRows<{ pet_id: string; training_method: string }>('training_extra', 'pet_id, training_method'),
         fetchAllRows<{ pet_id: string }>('social_connections_extra', 'pet_id'),
         fetchAllRows<{ pet_id: string; source_type: string; source_rating: number; known_hereditary_conditions: string[] }>('breeder_lineage_extra', 'pet_id, source_type, source_rating, known_hereditary_conditions'),
@@ -89,22 +94,21 @@ export function UnderwritingIntelligence() {
       const lineage = lineageResult.data || [];
       const vaccinations = vaccinationsResult.data || [];
 
-      // Build lookup maps
+      // Build lookup maps (using vet_records_extra as claims proxy)
       const claimsByPet = new Map<string, { count: number; total: number }>();
       claims.forEach(c => {
         if (!c.pet_id) return;
         if (!claimsByPet.has(c.pet_id)) claimsByPet.set(c.pet_id, { count: 0, total: 0 });
         const pet = claimsByPet.get(c.pet_id)!;
         pet.count++;
-        pet.total += parseFloat(c.settlement_amount) || 0;
+        pet.total += c.total_cost || 0;
       });
 
+      // Using baseline_activity_mins from pitpat_dogs (no need for aggregation)
       const activityByPet = new Map<string, number>();
-      const activityCounts = new Map<string, number>();
       activity.forEach(a => {
         if (!a.dog_id) return;
-        activityByPet.set(a.dog_id, (activityByPet.get(a.dog_id) || 0) + (a.total_active_minutes || 0));
-        activityCounts.set(a.dog_id, (activityCounts.get(a.dog_id) || 0) + 1);
+        activityByPet.set(String(a.dog_id), a.baseline_activity_mins || 0);
       });
 
       const nutritionByPet = new Map<string, string>();
@@ -153,10 +157,9 @@ export function UnderwritingIntelligence() {
         const factors: RiskProfile['factors'] = [];
         let totalScore = 50; // Start at neutral
 
-        // Activity score
-        const avgActivity = activityByPet.has(pet.pet_id) && activityCounts.has(pet.pet_id)
-          ? activityByPet.get(pet.pet_id)! / activityCounts.get(pet.pet_id)!
-          : null;
+        // Activity score (using baseline_activity_mins)
+        const petIdStr = String(pet.dog_id);
+        const avgActivity = activityByPet.get(petIdStr) ?? null;
 
         if (avgActivity !== null) {
           let activityImpact: 'positive' | 'neutral' | 'negative' = 'neutral';
@@ -168,7 +171,7 @@ export function UnderwritingIntelligence() {
         }
 
         // Food quality score
-        const food = nutritionByPet.get(pet.pet_id);
+        const food = nutritionByPet.get(petIdStr);
         if (food) {
           const premiumBrands = ['butternut box', 'orijen', 'acana', "lily's kitchen"];
           const budgetBrands = ['bakers', 'pedigree', 'wagg'];
@@ -184,7 +187,7 @@ export function UnderwritingIntelligence() {
         }
 
         // Training method
-        const trainingMethod = trainingByPet.get(pet.pet_id);
+        const trainingMethod = trainingByPet.get(petIdStr);
         if (trainingMethod) {
           let trainingImpact: 'positive' | 'neutral' | 'negative' = 'neutral';
           let trainingPoints = 0;
@@ -200,7 +203,7 @@ export function UnderwritingIntelligence() {
         }
 
         // Social connections
-        const socialCount = socialByPet.get(pet.pet_id) || 0;
+        const socialCount = socialByPet.get(petIdStr) || 0;
         if (socialCount > 0) {
           let socialImpact: 'positive' | 'neutral' | 'negative' = 'neutral';
           let socialPoints = 0;
@@ -211,7 +214,7 @@ export function UnderwritingIntelligence() {
         }
 
         // Breeder/source quality
-        const lineageData = lineageByPet.get(pet.pet_id);
+        const lineageData = lineageByPet.get(petIdStr);
         if (lineageData) {
           let sourceImpact: 'positive' | 'neutral' | 'negative' = 'neutral';
           let sourcePoints = 0;
@@ -231,7 +234,7 @@ export function UnderwritingIntelligence() {
         }
 
         // Vaccination compliance
-        const maxOverdue = vaccinationsByPet.get(pet.pet_id);
+        const maxOverdue = vaccinationsByPet.get(petIdStr);
         if (maxOverdue !== undefined) {
           let vaccImpact: 'positive' | 'neutral' | 'negative' = 'neutral';
           let vaccPoints = 0;
@@ -243,7 +246,7 @@ export function UnderwritingIntelligence() {
         }
 
         // Claims history
-        const claimData = claimsByPet.get(pet.pet_id);
+        const claimData = claimsByPet.get(petIdStr);
         if (claimData) {
           let claimImpact: 'positive' | 'neutral' | 'negative' = 'negative';
           let claimPoints = Math.min(claimData.count * 5, 25);
@@ -269,7 +272,7 @@ export function UnderwritingIntelligence() {
         const confidenceLevel = Math.min((dataPoints / 7) * 100, 100);
 
         riskProfiles.push({
-          petId: pet.pet_id,
+          petId: petIdStr,
           petName: pet.name || 'Unknown',
           breed: pet.breed || 'Unknown',
           overallRiskScore: Math.round(totalScore),
@@ -318,6 +321,22 @@ export function UnderwritingIntelligence() {
     filterTier === 'all' || p.riskTier === filterTier
   );
 
+  // Policy search handler
+  function handlePolicySearch(query: string) {
+    setPolicySearch(query);
+    if (query.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    const lowerQuery = query.toLowerCase();
+    const results = profiles.filter(p =>
+      p.petName.toLowerCase().includes(lowerQuery) ||
+      p.breed.toLowerCase().includes(lowerQuery) ||
+      p.petId.toLowerCase().includes(lowerQuery)
+    ).slice(0, 10);
+    setSearchResults(results);
+  }
+
   if (loading) {
     return (
       <div className="app-container">
@@ -346,38 +365,133 @@ export function UnderwritingIntelligence() {
       <header className="app-header">
         <div className="header-badge">INTERNAL</div>
         <h1>Underwriting Intelligence</h1>
-        <p className="subtitle">Real-time risk scoring powered by cross-company data</p>
+        <p className="subtitle">Price policies accurately using signals no one else has</p>
       </header>
+
+      {/* Data Fusion Explainer - THE KEY VALUE PROP */}
+      <section className="data-fusion">
+        <div className="fusion-equation">
+          <div className="data-source">
+            <span className="source-name">Activity + Nutrition</span>
+            <span className="source-detail">Lifestyle signals</span>
+          </div>
+          <div className="fusion-plus">+</div>
+          <div className="data-source">
+            <span className="source-name">Lineage + Training</span>
+            <span className="source-detail">Background data</span>
+          </div>
+          <div className="fusion-plus">+</div>
+          <div className="data-source">
+            <span className="source-name">Claims History</span>
+            <span className="source-detail">Outcome data</span>
+          </div>
+          <div className="fusion-equals">=</div>
+          <div className="data-result">
+            <span className="result-name">Accurate Risk Scores</span>
+          </div>
+        </div>
+        <p className="fusion-explanation">
+          <strong>The underwriting gap:</strong> Traditional policies rely on breed and age. But activity levels, food quality, training methods, and breeder reputation
+          are <em>stronger predictors of claims than breed alone.</em> This tool gives you those signals.
+        </p>
+      </section>
+
+      {/* Policy Lookup Section */}
+      <section className="policy-lookup-section">
+        <h2>Quick Policy Lookup</h2>
+        <p className="section-intro">Search by pet name, breed, or ID to quickly assess risk for a specific policy application.</p>
+
+        <div className="lookup-container">
+          <div className="search-box">
+            <input
+              type="text"
+              placeholder="Search by pet name, breed, or ID..."
+              value={policySearch}
+              onChange={(e) => handlePolicySearch(e.target.value)}
+              className="policy-search-input"
+            />
+            {policySearch && (
+              <button className="clear-search" onClick={() => { setPolicySearch(''); setSearchResults([]); }}>×</button>
+            )}
+          </div>
+
+          {searchResults.length > 0 && (
+            <div className="search-results">
+              {searchResults.map(profile => (
+                <div
+                  key={profile.petId}
+                  className={`search-result-item ${profile.riskTier}`}
+                  onClick={() => { setSelectedProfile(profile); setPolicySearch(''); setSearchResults([]); }}
+                >
+                  <div className="result-main">
+                    <span className="result-name">{profile.petName}</span>
+                    <span className="result-breed">{profile.breed}</span>
+                  </div>
+                  <div className="result-score">
+                    <span className={`result-tier ${profile.riskTier}`}>{profile.riskTier}</span>
+                    <span className="result-risk-score">{profile.overallRiskScore}</span>
+                  </div>
+                  <div className="result-premium">
+                    <span className={profile.suggestedPremiumAdjustment > 0 ? 'increase' : profile.suggestedPremiumAdjustment < 0 ? 'decrease' : ''}>
+                      {profile.suggestedPremiumAdjustment > 0 ? '+' : ''}{profile.suggestedPremiumAdjustment}%
+                    </span>
+                    <span className="premium-label">premium</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {policySearch.length >= 2 && searchResults.length === 0 && (
+            <div className="no-results">
+              No policies found matching "{policySearch}"
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Portfolio Overview */}
       {stats && (
         <section className="portfolio-overview">
           <h2>Portfolio Overview</h2>
+          <p className="section-intro">A snapshot of your entire book of business, scored using cross-company intelligence.</p>
           <div className="overview-grid">
             <div className="overview-card">
               <span className="overview-value">{stats.totalProfiles.toLocaleString()}</span>
-              <span className="overview-label">Risk profiles</span>
+              <span className="overview-label">Risk profiles analyzed</span>
+              <span className="overview-help">Each profile combines data from 7 sources to assess true risk</span>
             </div>
             <div className="overview-card">
               <span className="overview-value">{stats.avgRiskScore}</span>
-              <span className="overview-label">Avg risk score</span>
+              <span className="overview-label">Average risk score</span>
+              <span className="overview-help">
+                0-35 = Low risk, 36-55 = Standard, 56-75 = Elevated, 76+ = High risk
+              </span>
             </div>
             <div className="overview-card">
               <span className="overview-value">{stats.dataCompleteness}%</span>
               <span className="overview-label">Data completeness</span>
+              <span className="overview-help">Higher = more data sources available per pet = more reliable scores</span>
             </div>
           </div>
 
           <div className="distribution-chart">
             <h3>Risk Distribution</h3>
+            <p className="chart-help">How your portfolio breaks down by risk tier. A healthy book typically shows most pets in Standard or Low tiers.</p>
             <div className="distribution-bars">
               {stats.riskDistribution.map(d => (
                 <div key={d.tier} className={`dist-bar ${d.tier}`}>
-                  <div className="bar-fill" style={{ height: `${d.percentage * 2}px` }} />
+                  <div className="bar-fill" style={{ height: `${Math.min(d.percentage, 100) * 1.2}px` }} />
                   <span className="bar-value">{d.percentage}%</span>
                   <span className="bar-label">{d.tier}</span>
                 </div>
               ))}
+            </div>
+            <div className="tier-legend">
+              <span className="legend-item low">Low: Excellent health indicators, prefer these risks</span>
+              <span className="legend-item standard">Standard: Normal risk, standard pricing</span>
+              <span className="legend-item elevated">Elevated: Some warning signs, consider loading</span>
+              <span className="legend-item high">High: Multiple risk factors, review before acceptance</span>
             </div>
           </div>
         </section>
@@ -387,13 +501,27 @@ export function UnderwritingIntelligence() {
       {stats && (
         <section className="risk-factors">
           <h2>Risk Factor Correlations</h2>
-          <p className="section-note">Factors used in scoring, weighted by correlation with claims</p>
+          <div className="correlation-explainer">
+            <p className="section-intro">
+              These factors are combined to calculate each pet's risk score. The <strong>weight</strong> shows how much each factor matters.
+              The <strong>correlation</strong> shows how it relates to future claims.
+            </p>
+            <div className="correlation-key">
+              <span className="key-item negative">Negative correlation (green): Higher values = fewer claims = lower risk</span>
+              <span className="key-item positive">Positive correlation (red): Higher values = more claims = higher risk</span>
+            </div>
+          </div>
           <div className="factors-table">
+            <div className="factors-header">
+              <span>Factor</span>
+              <span>Weight in Score</span>
+              <span>Correlation</span>
+            </div>
             {stats.topRiskFactors.map((f, i) => (
               <div key={i} className="factor-row">
                 <div className="factor-info">
                   <span className="factor-name">{f.factor}</span>
-                  <span className="factor-source">{f.source}</span>
+                  <span className="factor-description">{f.description}</span>
                 </div>
                 <div className="factor-weight">
                   <div className="weight-bar" style={{ width: `${f.weight * 4}%` }} />
@@ -413,7 +541,7 @@ export function UnderwritingIntelligence() {
       {/* Profile Browser */}
       <section className="profile-browser">
         <div className="browser-header">
-          <h2>Risk Profiles</h2>
+          <h2>Individual Risk Profiles</h2>
           <div className="filter-tabs">
             {['all', 'high', 'elevated', 'standard', 'low'].map(tier => (
               <button
@@ -431,6 +559,10 @@ export function UnderwritingIntelligence() {
             ))}
           </div>
         </div>
+        <p className="browser-help">
+          Click any pet to see the full breakdown of their risk factors. The colored border indicates risk tier.
+          Factor chips show individual impacts: <span className="chip-example negative">green = reduces risk</span>, <span className="chip-example positive">red = increases risk</span>.
+        </p>
 
         <div className="profiles-list">
           {filteredProfiles.slice(0, 50).map(profile => (
@@ -452,16 +584,18 @@ export function UnderwritingIntelligence() {
               </div>
               <div className="profile-details">
                 <span className={`tier-badge ${profile.riskTier}`}>{profile.riskTier}</span>
-                <span className="premium-adj">
+                <span className="premium-adj" title="Suggested adjustment based on risk score relative to baseline (50)">
                   {profile.suggestedPremiumAdjustment > 0 ? '+' : ''}
                   {profile.suggestedPremiumAdjustment}% premium
                 </span>
-                <span className="confidence">{profile.confidenceLevel}% confidence</span>
+                <span className="confidence" title="Based on how many of the 7 risk factors we have data for">
+                  {profile.confidenceLevel}% data coverage
+                </span>
               </div>
               <div className="profile-factors">
                 {profile.factors.slice(0, 3).map((f, i) => (
-                  <span key={i} className={`factor-chip ${f.impact}`}>
-                    {f.factor}: {f.points > 0 ? '+' : ''}{f.points}
+                  <span key={i} className={`factor-chip ${f.impact}`} title={`${f.value}`}>
+                    {f.factor}: {f.points > 0 ? '+' : ''}{f.points} pts
                   </span>
                 ))}
                 {profile.factors.length > 3 && (
@@ -495,6 +629,7 @@ export function UnderwritingIntelligence() {
                 <div className="summary-item">
                   <span className="summary-value">{selectedProfile.riskTier}</span>
                   <span className="summary-label">Risk Tier</span>
+                  <span className="summary-help">Based on overall score</span>
                 </div>
                 <div className="summary-item">
                   <span className="summary-value">
@@ -502,14 +637,17 @@ export function UnderwritingIntelligence() {
                     {selectedProfile.suggestedPremiumAdjustment}%
                   </span>
                   <span className="summary-label">Premium Adjustment</span>
+                  <span className="summary-help">From baseline pricing</span>
                 </div>
                 <div className="summary-item">
                   <span className="summary-value">{selectedProfile.confidenceLevel}%</span>
-                  <span className="summary-label">Confidence</span>
+                  <span className="summary-label">Data Coverage</span>
+                  <span className="summary-help">{selectedProfile.factors.length} of 7 factors available</span>
                 </div>
               </div>
 
               <h4>Risk Factor Breakdown</h4>
+              <p className="breakdown-intro">Each factor adds or subtracts points from the baseline score of 50. Negative points (green) reduce risk; positive points (red) increase it.</p>
               <div className="factors-breakdown">
                 {selectedProfile.factors.map((f, i) => (
                   <div key={i} className={`breakdown-item ${f.impact}`}>
@@ -519,7 +657,7 @@ export function UnderwritingIntelligence() {
                         {f.points > 0 ? '+' : ''}{f.points} pts
                       </span>
                     </div>
-                    <div className="breakdown-value">{f.value}</div>
+                    <div className="breakdown-value">Actual value: {f.value}</div>
                   </div>
                 ))}
               </div>
@@ -527,16 +665,28 @@ export function UnderwritingIntelligence() {
               <div className="modal-recommendation">
                 <h4>Underwriting Recommendation</h4>
                 {selectedProfile.riskTier === 'high' && (
-                  <p>Recommend additional underwriting review. Consider exclusions for pre-existing conditions or higher excess.</p>
+                  <>
+                    <p className="rec-action">Action: Additional review required</p>
+                    <p>This pet has multiple risk factors that warrant careful evaluation. Consider exclusions for conditions indicated by lineage data, or apply higher excess. Activity drops or poor nutrition may indicate existing health issues.</p>
+                  </>
                 )}
                 {selectedProfile.riskTier === 'elevated' && (
-                  <p>Standard acceptance with premium loading. Monitor for activity changes.</p>
+                  <>
+                    <p className="rec-action">Action: Accept with premium loading</p>
+                    <p>Some risk factors present but manageable. Apply the suggested premium adjustment and consider adding this pet to the activity monitoring program to track trends.</p>
+                  </>
                 )}
                 {selectedProfile.riskTier === 'standard' && (
-                  <p>Accept at standard rates. Good candidate for wellness incentive programs.</p>
+                  <>
+                    <p className="rec-action">Action: Standard acceptance</p>
+                    <p>Risk profile is typical for the portfolio. Accept at standard rates. This pet is a good candidate for wellness incentive programs to maintain or improve their risk profile.</p>
+                  </>
                 )}
                 {selectedProfile.riskTier === 'low' && (
-                  <p>Excellent risk profile. Consider preferred rates or enhanced coverage options.</p>
+                  <>
+                    <p className="rec-action">Action: Preferred acceptance</p>
+                    <p>Excellent risk profile with multiple positive indicators. Consider offering preferred rates or enhanced coverage options. This pet demonstrates responsible ownership patterns.</p>
+                  </>
                 )}
               </div>
             </div>
@@ -550,27 +700,22 @@ export function UnderwritingIntelligence() {
         <p className="section-note">Each risk score combines signals from multiple sources</p>
         <div className="integration-flow">
           <div className="flow-step">
-            <div className="step-icon">📊</div>
             <span>Activity Data</span>
           </div>
           <div className="flow-arrow">→</div>
           <div className="flow-step">
-            <div className="step-icon">🍽️</div>
             <span>Nutrition</span>
           </div>
           <div className="flow-arrow">→</div>
           <div className="flow-step">
-            <div className="step-icon">🐕</div>
             <span>Training</span>
           </div>
           <div className="flow-arrow">→</div>
           <div className="flow-step">
-            <div className="step-icon">🧬</div>
             <span>Lineage</span>
           </div>
           <div className="flow-arrow">→</div>
           <div className="flow-step result">
-            <div className="step-icon">🎯</div>
             <span>Risk Score</span>
           </div>
         </div>
@@ -613,11 +758,98 @@ export function UnderwritingIntelligence() {
         .app-header h1 {
           font-size: 2rem;
           margin: 0 0 0.5rem;
+          color: #111827;
+          font-weight: 700;
         }
 
         .subtitle {
-          color: #64748b;
+          color: #6b7280;
           margin: 0;
+          font-weight: 500;
+        }
+
+        /* Data Fusion Section */
+        .data-fusion {
+          background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+          border-radius: 1rem;
+          padding: 2rem;
+          margin-bottom: 2rem;
+          color: white;
+        }
+
+        .fusion-equation {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.75rem;
+          flex-wrap: wrap;
+          margin-bottom: 1.5rem;
+        }
+
+        .data-source {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background: rgba(255,255,255,0.1);
+          padding: 1rem 1.25rem;
+          border-radius: 0.75rem;
+          min-width: 130px;
+        }
+
+        .source-name {
+          font-weight: 600;
+          font-size: 0.85rem;
+          text-align: center;
+          color: #fff;
+        }
+
+        .source-detail {
+          font-size: 0.75rem;
+          opacity: 0.7;
+          margin-top: 0.25rem;
+        }
+
+        .fusion-plus, .fusion-equals {
+          font-size: 1.5rem;
+          font-weight: 700;
+          color: #67e8f9;
+        }
+
+        .data-result {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+          padding: 1rem 1.25rem;
+          border-radius: 0.75rem;
+          min-width: 160px;
+        }
+
+        .result-name {
+          font-weight: 700;
+          font-size: 0.9rem;
+          text-align: center;
+          color: #fff;
+        }
+
+        .fusion-explanation {
+          text-align: center;
+          font-size: 0.9rem;
+          opacity: 0.9;
+          margin: 0;
+          max-width: 700px;
+          margin: 0 auto;
+          line-height: 1.5;
+        }
+
+        .fusion-explanation strong {
+          color: #fbbf24;
+        }
+
+        .fusion-explanation em {
+          color: #67e8f9;
         }
 
         .portfolio-overview, .risk-factors, .profile-browser, .data-integration {
@@ -663,14 +895,17 @@ export function UnderwritingIntelligence() {
         .distribution-chart h3 {
           margin: 0 0 1rem;
           font-size: 1rem;
+          color: #1e293b;
+          font-weight: 600;
         }
 
         .distribution-bars {
           display: flex;
-          gap: 1rem;
+          gap: 1.5rem;
           align-items: flex-end;
           justify-content: center;
-          height: 150px;
+          height: 180px;
+          padding-top: 1rem;
         }
 
         .dist-bar {
@@ -1119,6 +1354,290 @@ export function UnderwritingIntelligence() {
           border-radius: 0.5rem;
           cursor: pointer;
           margin-top: 1rem;
+        }
+
+        /* Clarity enhancement styles */
+        .section-intro {
+          color: #475569;
+          font-size: 0.9rem;
+          margin: 0 0 1.25rem;
+          line-height: 1.5;
+        }
+
+        .overview-help {
+          display: block;
+          font-size: 0.7rem;
+          color: #64748b;
+          margin-top: 0.5rem;
+          line-height: 1.3;
+        }
+
+        .chart-help {
+          color: #64748b;
+          font-size: 0.85rem;
+          margin: 0 0 1rem;
+          line-height: 1.4;
+        }
+
+        .tier-legend {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+          margin-top: 1.5rem;
+          padding: 1rem;
+          background: #f8fafc;
+          border-radius: 0.5rem;
+          font-size: 0.8rem;
+        }
+
+        .legend-item {
+          padding: 0.25rem 0;
+        }
+
+        .legend-item.low { color: #16a34a; }
+        .legend-item.standard { color: #2563eb; }
+        .legend-item.elevated { color: #d97706; }
+        .legend-item.high { color: #dc2626; }
+
+        .correlation-explainer {
+          margin-bottom: 1.5rem;
+        }
+
+        .correlation-key {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+          font-size: 0.8rem;
+          padding: 0.75rem;
+          background: #f8fafc;
+          border-radius: 0.5rem;
+          margin-top: 0.75rem;
+        }
+
+        .key-item.negative { color: #16a34a; }
+        .key-item.positive { color: #dc2626; }
+
+        .factors-header {
+          display: grid;
+          grid-template-columns: 2fr 1fr 80px;
+          padding: 0.5rem 0.75rem;
+          font-size: 0.75rem;
+          font-weight: 600;
+          color: #64748b;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          border-bottom: 1px solid #e2e8f0;
+          margin-bottom: 0.5rem;
+        }
+
+        .factor-description {
+          font-size: 0.75rem;
+          color: #64748b;
+          margin-top: 0.25rem;
+        }
+
+        .browser-help {
+          color: #64748b;
+          font-size: 0.85rem;
+          margin: 0 0 1rem;
+          line-height: 1.5;
+        }
+
+        .chip-example {
+          padding: 0.1rem 0.4rem;
+          border-radius: 0.25rem;
+          font-size: 0.8rem;
+        }
+
+        .chip-example.negative { background: #dcfce7; color: #166534; }
+        .chip-example.positive { background: #fee2e2; color: #991b1b; }
+
+        .summary-help {
+          display: block;
+          font-size: 0.7rem;
+          color: #94a3b8;
+          margin-top: 0.25rem;
+        }
+
+        .breakdown-intro {
+          color: #64748b;
+          font-size: 0.85rem;
+          margin: 0 0 1rem;
+          line-height: 1.4;
+        }
+
+        .rec-action {
+          font-weight: 600;
+          color: #1e293b;
+          margin-bottom: 0.5rem;
+        }
+
+        /* Policy Lookup Styles */
+        .policy-lookup-section {
+          background: white;
+          border-radius: 1rem;
+          padding: 1.5rem;
+          margin-bottom: 2rem;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .policy-lookup-section h2 {
+          margin: 0 0 0.5rem;
+          font-size: 1.25rem;
+        }
+
+        .lookup-container {
+          position: relative;
+        }
+
+        .search-box {
+          position: relative;
+          display: flex;
+          align-items: center;
+        }
+
+        .policy-search-input {
+          width: 100%;
+          padding: 0.875rem 1rem;
+          padding-right: 2.5rem;
+          font-size: 1rem;
+          border: 2px solid #e2e8f0;
+          border-radius: 0.75rem;
+          outline: none;
+          transition: border-color 0.2s;
+        }
+
+        .policy-search-input:focus {
+          border-color: #0891b2;
+        }
+
+        .clear-search {
+          position: absolute;
+          right: 0.75rem;
+          background: #e2e8f0;
+          border: none;
+          width: 24px;
+          height: 24px;
+          border-radius: 50%;
+          cursor: pointer;
+          font-size: 1rem;
+          color: #64748b;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .clear-search:hover {
+          background: #cbd5e1;
+        }
+
+        .search-results {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          right: 0;
+          background: white;
+          border: 1px solid #e2e8f0;
+          border-radius: 0.75rem;
+          margin-top: 0.5rem;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+          z-index: 50;
+          max-height: 400px;
+          overflow-y: auto;
+        }
+
+        .search-result-item {
+          display: grid;
+          grid-template-columns: 2fr 1fr 1fr;
+          gap: 1rem;
+          padding: 1rem;
+          cursor: pointer;
+          border-bottom: 1px solid #f1f5f9;
+          transition: background 0.15s;
+        }
+
+        .search-result-item:last-child {
+          border-bottom: none;
+        }
+
+        .search-result-item:hover {
+          background: #f8fafc;
+        }
+
+        .search-result-item.high { border-left: 4px solid #ef4444; }
+        .search-result-item.elevated { border-left: 4px solid #f59e0b; }
+        .search-result-item.standard { border-left: 4px solid #3b82f6; }
+        .search-result-item.low { border-left: 4px solid #22c55e; }
+
+        .result-main {
+          display: flex;
+          flex-direction: column;
+        }
+
+        .search-result-item .result-name {
+          font-weight: 600;
+          color: #1e293b;
+        }
+
+        .result-breed {
+          font-size: 0.85rem;
+          color: #64748b;
+        }
+
+        .result-score {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .result-tier {
+          font-size: 0.7rem;
+          font-weight: 600;
+          text-transform: uppercase;
+          padding: 0.15rem 0.5rem;
+          border-radius: 0.25rem;
+        }
+
+        .result-tier.high { background: #fee2e2; color: #991b1b; }
+        .result-tier.elevated { background: #fef3c7; color: #92400e; }
+        .result-tier.standard { background: #dbeafe; color: #1e40af; }
+        .result-tier.low { background: #dcfce7; color: #166534; }
+
+        .result-risk-score {
+          font-size: 1.25rem;
+          font-weight: 700;
+          color: #1e293b;
+        }
+
+        .result-premium {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          justify-content: center;
+        }
+
+        .result-premium span:first-child {
+          font-weight: 700;
+          font-size: 1.1rem;
+        }
+
+        .result-premium .increase { color: #dc2626; }
+        .result-premium .decrease { color: #16a34a; }
+
+        .premium-label {
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+
+        .no-results {
+          padding: 1rem;
+          text-align: center;
+          color: #64748b;
+          font-size: 0.9rem;
+          background: #f8fafc;
+          border-radius: 0.5rem;
+          margin-top: 0.5rem;
         }
       `}</style>
     </div>

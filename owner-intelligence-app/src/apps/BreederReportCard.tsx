@@ -70,39 +70,40 @@ export function BreederReportCard() {
       setLoading(true);
 
       // Use pagination to fetch ALL data
-      const [lineageResult, claimsResult] = await Promise.all([
+      // Use vet_records_extra instead of waggel_claims (they share pet_ids with breeder_lineage_extra)
+      const [lineageResult, vetResult] = await Promise.all([
         fetchAllRows<LineageRecord>(
           'breeder_lineage_extra',
           'pet_id, source_type, source_name, source_rating, known_hereditary_conditions, genetic_testing_done'
         ),
-        fetchAllRows<{ pet_id: string; settlement_amount: string; condition_category: string }>(
-          'waggel_claims',
-          'pet_id, settlement_amount, condition_category'
+        fetchAllRows<{ pet_id: string; total_cost: number; condition_category: string }>(
+          'vet_records_extra',
+          'pet_id, total_cost, condition_category'
         )
       ]);
 
       if (lineageResult.error) throw new Error(lineageResult.error);
-      if (claimsResult.error) throw new Error(claimsResult.error);
+      if (vetResult.error) throw new Error(vetResult.error);
 
       const lineage = lineageResult.data;
-      const claims = claimsResult.data;
+      const vetRecords = vetResult.data;
 
       // Check for minimum data
       if (lineage.length === 0) {
         throw new Error('No breeder/lineage data found. Run the data seed script.');
       }
 
-      // Build claims map by pet_id
+      // Build vet costs map by pet_id (using vet_records_extra which overlaps with breeder_lineage_extra)
       const claimsByPet = new Map<string, { total: number; count: number; conditions: string[] }>();
-      claims.forEach(c => {
-        if (!c.pet_id) return;
-        if (!claimsByPet.has(c.pet_id)) {
-          claimsByPet.set(c.pet_id, { total: 0, count: 0, conditions: [] });
+      vetRecords.forEach(v => {
+        if (!v.pet_id) return;
+        if (!claimsByPet.has(v.pet_id)) {
+          claimsByPet.set(v.pet_id, { total: 0, count: 0, conditions: [] });
         }
-        const pet = claimsByPet.get(c.pet_id)!;
-        pet.total += parseFloat(c.settlement_amount) || 0;
+        const pet = claimsByPet.get(v.pet_id)!;
+        pet.total += v.total_cost || 0;
         pet.count += 1;
-        if (c.condition_category) pet.conditions.push(c.condition_category);
+        if (v.condition_category) pet.conditions.push(v.condition_category);
       });
 
       // Group by source
@@ -258,53 +259,69 @@ export function BreederReportCard() {
     <div className="app-container breeder-report">
       <header className="app-header">
         <h1>Breeder & Rescue Report Card</h1>
-        <p className="subtitle">Real health outcomes from {allSources.reduce((s, a) => s + a.petCount, 0).toLocaleString()} pets - know before you choose</p>
+        <p className="subtitle">Compare health outcomes before you choose where to get your pet</p>
       </header>
 
-      {/* Key Question */}
-      <section className="hero-question">
-        <h2>Where should I get my pet?</h2>
-        <p>We tracked health outcomes and insurance claims for pets from different sources. Here's what the data shows.</p>
+      {/* Data Fusion Explainer - THE KEY VALUE PROP */}
+      <section className="data-fusion">
+        <div className="fusion-equation">
+          <div className="data-source">
+            <span className="source-name">Breeder/Rescue Records</span>
+            <span className="source-detail">Source & lineage data</span>
+          </div>
+          <div className="fusion-plus">+</div>
+          <div className="data-source">
+            <span className="source-name">Lifetime Vet Records</span>
+            <span className="source-detail">{allSources.reduce((s, a) => s + a.petCount, 0).toLocaleString()} pets tracked</span>
+          </div>
+          <div className="fusion-equals">=</div>
+          <div className="data-result">
+            <span className="result-name">Which Sources Have Healthier Pets</span>
+          </div>
+        </div>
+        <p className="fusion-explanation">
+          <strong>Previously impossible:</strong> Breeders don't see long-term health outcomes. Vets don't know where pets came from.
+          By linking these records, we can finally answer: <em>which breeders and rescues produce the healthiest pets?</em>
+        </p>
       </section>
 
       {/* Source Type Comparison */}
       {comparison && (
         <section className="type-comparison">
-          <h3>Outcomes by Source Type</h3>
+          <h3>Health Outcomes by Source Type</h3>
+          <p className="section-intro">
+            Average vet costs and health issues for pets from different source types. Lower costs and hereditary rates indicate healthier pets.
+          </p>
           <div className="comparison-cards">
             {comparison.byType.map(type => (
               <div key={type.type} className={`type-card ${type.type}`}>
                 <div className="type-header">
-                  <span className="type-icon">
-                    {type.type === 'rescue' && '🏠'}
-                    {type.type === 'breeder' && '🐕'}
-                    {type.type === 'pet_shop' && '🏪'}
-                    {type.type === 'private' && '👤'}
-                    {type.type === 'shelter' && '🏛️'}
-                  </span>
                   <h4>{type.type.replace('_', ' ')}</h4>
                 </div>
                 <div className="type-stats">
                   <div className="stat">
                     <span className="stat-value">{type.petCount}</span>
-                    <span className="stat-label">pets tracked</span>
+                    <span className="stat-label">pets in data</span>
                   </div>
                   <div className="stat highlight">
                     <span className="stat-value">£{Math.round(type.avgClaimCost).toLocaleString()}</span>
-                    <span className="stat-label">avg lifetime claims</span>
+                    <span className="stat-label">avg lifetime vet costs</span>
                   </div>
                   <div className="stat">
                     <span className="stat-value">{type.avgClaimsPerPet.toFixed(1)}</span>
-                    <span className="stat-label">claims per pet</span>
+                    <span className="stat-label">vet visits per pet</span>
                   </div>
                   <div className="stat">
                     <span className="stat-value">{Math.round(type.hereditaryRate)}%</span>
-                    <span className="stat-label">hereditary issues</span>
+                    <span className="stat-label">with hereditary issues</span>
                   </div>
                 </div>
               </div>
             ))}
           </div>
+          <p className="comparison-note">
+            <strong>Key metrics:</strong> "Lifetime vet costs" = total insurance claims per pet. "Hereditary issues" = % of pets with genetic/inherited conditions.
+          </p>
         </section>
       )}
 
@@ -312,16 +329,18 @@ export function BreederReportCard() {
       {comparison && comparison.rescueVsBreeder.rescuePets > 0 && comparison.rescueVsBreeder.breederPets > 0 && (
         <section className="rescue-highlight">
           <div className="highlight-content">
-            <div className="highlight-icon">💡</div>
             <div className="highlight-text">
-              <h3>Rescue dogs cost {comparison.rescueVsBreeder.savingsWithRescue > 0 ? 'less' : 'more'} in health claims</h3>
+              <h3>Key Finding: Rescue vs Breeder Health Costs</h3>
               <p>
-                Based on {comparison.rescueVsBreeder.rescuePets} rescue pets vs {comparison.rescueVsBreeder.breederPets} from breeders,
+                Based on {comparison.rescueVsBreeder.rescuePets.toLocaleString()} rescue pets vs {comparison.rescueVsBreeder.breederPets.toLocaleString()} from breeders,
                 rescues average <strong>£{Math.round(comparison.rescueVsBreeder.rescueAvgCost).toLocaleString()}</strong> in
-                claims vs <strong>£{Math.round(comparison.rescueVsBreeder.breederAvgCost).toLocaleString()}</strong> from breeders.
+                lifetime vet costs vs <strong>£{Math.round(comparison.rescueVsBreeder.breederAvgCost).toLocaleString()}</strong> from breeders.
                 {comparison.rescueVsBreeder.savingsWithRescue > 0 && (
                   <span className="savings"> That's £{Math.round(Math.abs(comparison.rescueVsBreeder.savingsWithRescue)).toLocaleString()} less on average.</span>
                 )}
+              </p>
+              <p className="highlight-note">
+                Note: This compares averages. Individual results vary significantly based on the specific source and pet.
               </p>
             </div>
           </div>
@@ -331,6 +350,7 @@ export function BreederReportCard() {
       {/* Search Sources */}
       <section className="source-search">
         <h3>Look Up a Specific Source</h3>
+        <p className="search-intro">Search for a specific breeder, rescue, or shelter to see their health outcome track record.</p>
         <input
           type="text"
           placeholder="Search breeders, rescues, or shelters..."
@@ -374,45 +394,52 @@ export function BreederReportCard() {
       {selectedSource && (
         <section className="source-detail">
           <div className="detail-header">
-            <h3>{selectedSource.sourceName}</h3>
+            <h3>{selectedSource.sourceName} - Health Report</h3>
             <button className="close-btn" onClick={() => setSelectedSource(null)}>×</button>
           </div>
           <div className="detail-content">
             <div className="detail-row">
               <span className="detail-label">Source Type</span>
               <span className="detail-value">{selectedSource.sourceType}</span>
+              <span className="detail-help">Breeder, rescue, shelter, etc.</span>
             </div>
             {selectedSource.sourceRating && (
               <div className="detail-row">
-                <span className="detail-label">Rating</span>
-                <span className="detail-value">★ {selectedSource.sourceRating.toFixed(1)} / 5</span>
+                <span className="detail-label">Customer Rating</span>
+                <span className="detail-value">{selectedSource.sourceRating.toFixed(1)} / 5</span>
+                <span className="detail-help">From pet owner reviews</span>
               </div>
             )}
             <div className="detail-row">
-              <span className="detail-label">Pets Tracked</span>
-              <span className="detail-value">{selectedSource.petCount}</span>
+              <span className="detail-label">Sample Size</span>
+              <span className="detail-value">{selectedSource.petCount} pets</span>
+              <span className="detail-help">Larger samples = more reliable data</span>
             </div>
             <div className="detail-row highlight">
-              <span className="detail-label">Average Lifetime Claims</span>
+              <span className="detail-label">Avg Lifetime Vet Costs</span>
               <span className="detail-value">£{Math.round(selectedSource.avgClaimCost).toLocaleString()}</span>
+              <span className="detail-help">Total insurance claims per pet</span>
             </div>
             <div className="detail-row">
-              <span className="detail-label">Claims per Pet</span>
+              <span className="detail-label">Vet Visits per Pet</span>
               <span className="detail-value">{selectedSource.claimsPerPet.toFixed(1)}</span>
+              <span className="detail-help">Average number of treatments</span>
             </div>
             <div className="detail-row">
-              <span className="detail-label">Hereditary Condition Rate</span>
+              <span className="detail-label">Hereditary Issues</span>
               <span className={`detail-value ${selectedSource.hereditaryConditionRate > 20 ? 'warning' : ''}`}>
                 {Math.round(selectedSource.hereditaryConditionRate)}%
               </span>
+              <span className="detail-help">% with genetic/inherited conditions</span>
             </div>
             <div className="detail-row">
-              <span className="detail-label">Genetic Testing Rate</span>
+              <span className="detail-label">Genetic Testing</span>
               <span className="detail-value">{Math.round(selectedSource.geneticTestingRate)}%</span>
+              <span className="detail-help">% of pets tested before sale</span>
             </div>
             {selectedSource.topConditions.length > 0 && (
               <div className="detail-conditions">
-                <span className="detail-label">Most Common Conditions</span>
+                <span className="detail-label">Most Common Health Issues</span>
                 <ul>
                   {selectedSource.topConditions.map((c, i) => (
                     <li key={i}>{c.condition} ({c.count} cases)</li>
@@ -427,20 +454,23 @@ export function BreederReportCard() {
       {/* Top Sources */}
       {comparison && (
         <section className="rankings">
+          <p className="rankings-intro">
+            Sources ranked by average lifetime vet costs per pet. Only sources with 3+ pets are included for statistical reliability. Click any row for full details.
+          </p>
           <div className="ranking-section">
-            <h3>Lowest Health Costs</h3>
-            <p className="ranking-note">Sources with best health outcomes</p>
+            <h3>Healthiest Outcomes (Lowest Vet Costs)</h3>
+            <p className="ranking-note">Pets from these sources have the fewest health issues</p>
             <div className="ranking-list">
               {comparison.topSources.map((source, i) => (
                 <div key={i} className="ranking-item good" onClick={() => setSelectedSource(source)}>
                   <span className="rank">#{i + 1}</span>
                   <div className="ranking-info">
                     <span className="ranking-name">{source.sourceName}</span>
-                    <span className="ranking-type">{source.sourceType} • {source.petCount} pets</span>
+                    <span className="ranking-type">{source.sourceType} • {source.petCount} pets tracked</span>
                   </div>
                   <div className="ranking-cost">
                     <span className="cost-value">£{Math.round(source.avgClaimCost).toLocaleString()}</span>
-                    <span className="cost-label">avg claims</span>
+                    <span className="cost-label">avg lifetime costs</span>
                   </div>
                 </div>
               ))}
@@ -448,19 +478,19 @@ export function BreederReportCard() {
           </div>
 
           <div className="ranking-section">
-            <h3>Highest Health Costs</h3>
-            <p className="ranking-note">Sources with more health issues</p>
+            <h3>Most Health Issues (Highest Vet Costs)</h3>
+            <p className="ranking-note">Pets from these sources tend to have more health problems</p>
             <div className="ranking-list">
               {comparison.worstSources.map((source, i) => (
                 <div key={i} className="ranking-item warning" onClick={() => setSelectedSource(source)}>
                   <span className="rank">#{i + 1}</span>
                   <div className="ranking-info">
                     <span className="ranking-name">{source.sourceName}</span>
-                    <span className="ranking-type">{source.sourceType} • {source.petCount} pets</span>
+                    <span className="ranking-type">{source.sourceType} • {source.petCount} pets tracked</span>
                   </div>
                   <div className="ranking-cost">
                     <span className="cost-value">£{Math.round(source.avgClaimCost).toLocaleString()}</span>
-                    <span className="cost-label">avg claims</span>
+                    <span className="cost-label">avg lifetime costs</span>
                   </div>
                 </div>
               ))}
@@ -474,17 +504,17 @@ export function BreederReportCard() {
         <h3>How to Use This</h3>
         <div className="explainer-grid">
           <div className="explainer-item">
-            <div className="explainer-icon">🔍</div>
+            <div className="explainer-number">1</div>
             <h4>Research Before You Choose</h4>
             <p>Search for specific breeders or rescues to see their track record before committing.</p>
           </div>
           <div className="explainer-item">
-            <div className="explainer-icon">💰</div>
+            <div className="explainer-number">2</div>
             <h4>Understand Real Costs</h4>
             <p>The purchase price is just the start. Health outcomes vary significantly by source.</p>
           </div>
           <div className="explainer-item">
-            <div className="explainer-icon">🧬</div>
+            <div className="explainer-number">3</div>
             <h4>Check Genetic Testing</h4>
             <p>Sources with high genetic testing rates tend to have fewer hereditary health issues.</p>
           </div>
@@ -519,21 +549,100 @@ export function BreederReportCard() {
         .app-header h1 {
           font-size: 2rem;
           margin: 0 0 0.5rem;
-          color: #0f172a;
+          color: #FFFFFF;
+          font-weight: 700;
         }
 
         .subtitle {
-          color: #64748b;
+          color: #C4B5CD;
           margin: 0;
+          font-weight: 500;
         }
 
-        .hero-question {
-          background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
-          color: white;
-          padding: 2rem;
+        /* Data Fusion Section */
+        .data-fusion {
+          background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
           border-radius: 1rem;
-          text-align: center;
+          padding: 2rem;
           margin-bottom: 2rem;
+          color: white;
+        }
+
+        .fusion-equation {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 1rem;
+          flex-wrap: wrap;
+          margin-bottom: 1.5rem;
+        }
+
+        .data-source {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background: rgba(59, 130, 246, 0.3);
+          border: 1px solid rgba(147, 197, 253, 0.4);
+          padding: 1rem 1.25rem;
+          border-radius: 0.75rem;
+          min-width: 140px;
+        }
+
+        .source-name {
+          font-weight: 700;
+          font-size: 0.9rem;
+          text-align: center;
+          color: #fff;
+          text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+
+        .source-detail {
+          font-size: 0.75rem;
+          color: #93c5fd;
+          margin-top: 0.25rem;
+        }
+
+        .fusion-plus, .fusion-equals {
+          font-size: 1.5rem;
+          font-weight: 700;
+          color: #93c5fd;
+        }
+
+        .data-result {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+          padding: 1rem 1.25rem;
+          border-radius: 0.75rem;
+          min-width: 180px;
+        }
+
+        .result-name {
+          font-weight: 700;
+          font-size: 0.95rem;
+          text-align: center;
+          color: #fff;
+        }
+
+        .fusion-explanation {
+          text-align: center;
+          font-size: 0.95rem;
+          opacity: 0.9;
+          margin: 0;
+          max-width: 600px;
+          margin: 0 auto;
+          line-height: 1.5;
+        }
+
+        .fusion-explanation strong {
+          color: #fbbf24;
+        }
+
+        .fusion-explanation em {
+          color: #93c5fd;
         }
 
         .hero-question h2 {
@@ -552,6 +661,8 @@ export function BreederReportCard() {
 
         .type-comparison h3 {
           margin: 0 0 1rem;
+          color: #FFFFFF;
+          font-weight: 600;
         }
 
         .comparison-cards {
@@ -657,6 +768,8 @@ export function BreederReportCard() {
 
         .source-search h3 {
           margin: 0 0 1rem;
+          color: #FFFFFF;
+          font-weight: 600;
         }
 
         .search-input {
@@ -815,10 +928,12 @@ export function BreederReportCard() {
 
         .ranking-section h3 {
           margin: 0 0 0.25rem;
+          color: #FFFFFF;
+          font-weight: 600;
         }
 
         .ranking-note {
-          color: #64748b;
+          color: #C4B5CD;
           font-size: 0.85rem;
           margin: 0 0 1rem;
         }
@@ -916,9 +1031,18 @@ export function BreederReportCard() {
           text-align: center;
         }
 
-        .explainer-icon {
-          font-size: 2rem;
-          margin-bottom: 0.5rem;
+        .explainer-number {
+          width: 2.5rem;
+          height: 2.5rem;
+          border-radius: 50%;
+          background: #059669;
+          color: white;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 700;
+          font-size: 1.25rem;
+          margin: 0 auto 0.75rem;
         }
 
         .explainer-item h4 {
@@ -980,6 +1104,61 @@ export function BreederReportCard() {
           border-radius: 0.5rem;
           cursor: pointer;
           margin-top: 1rem;
+        }
+
+        /* Clarity enhancement styles */
+        .section-intro {
+          color: #C4B5CD;
+          font-size: 0.9rem;
+          margin: 0 0 1rem;
+          line-height: 1.4;
+        }
+
+        .comparison-note {
+          color: #64748b;
+          font-size: 0.85rem;
+          margin: 1rem 0 0;
+          padding: 0.75rem;
+          background: #f8fafc;
+          border-radius: 0.5rem;
+        }
+
+        .highlight-note {
+          font-size: 0.85rem;
+          color: #15803d;
+          margin-top: 0.75rem;
+          font-style: italic;
+        }
+
+        .search-intro {
+          color: #C4B5CD;
+          font-size: 0.9rem;
+          margin: 0 0 1rem;
+        }
+
+        .detail-help {
+          display: block;
+          font-size: 0.7rem;
+          color: #94a3b8;
+          margin-top: 0.25rem;
+        }
+
+        .detail-row {
+          display: flex;
+          flex-direction: column;
+          padding: 0.5rem 0;
+          border-bottom: 1px solid #f1f5f9;
+        }
+
+        .detail-row .detail-value {
+          margin-top: 0.25rem;
+        }
+
+        .rankings-intro {
+          color: #C4B5CD;
+          font-size: 0.9rem;
+          margin: 0 0 1.5rem;
+          line-height: 1.4;
         }
       `}</style>
     </div>

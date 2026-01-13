@@ -20,14 +20,16 @@ export async function fetchAllRows<T = Record<string, unknown>>(
     orderBy?: string;
     ascending?: boolean;
     filters?: Array<{ column: string; operator: string; value: unknown }>;
+    maxRows?: number; // Limit total rows fetched (default: 50000)
   }
 ): Promise<{ data: T[]; error: string | null; totalCount: number }> {
   const allData: T[] = [];
   let offset = 0;
   let hasMore = true;
   let error: string | null = null;
+  const maxRows = options?.maxRows ?? 50000; // Default limit to prevent hanging
 
-  while (hasMore) {
+  while (hasMore && allData.length < maxRows) {
     let query = supabase
       .from(tableName)
       .select(columns, { count: 'exact' })
