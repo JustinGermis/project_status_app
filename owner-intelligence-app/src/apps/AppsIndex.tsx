@@ -8,7 +8,10 @@ import {
   Users,
   ArrowRight,
   Building2,
-  User
+  User,
+  Lightbulb,
+  Database,
+  BookOpen
 } from 'lucide-react'
 
 interface AppCardProps {
@@ -249,6 +252,211 @@ export function AppsIndex() {
             <Heart size={18} />
             Open Companion App
             <ArrowRight size={16} />
+          </Link>
+        </div>
+
+        {/* Featured: Job Solutions Framework */}
+        <div style={{ marginBottom: '48px' }}>
+          <Link to="/apps/job-solutions" style={{
+            display: 'block',
+            background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
+            borderRadius: '16px',
+            padding: '32px',
+            textDecoration: 'none',
+            color: 'white',
+            boxShadow: '0 4px 24px rgba(0,0,0,0.15)',
+            border: '2px solid transparent',
+            transition: 'all 0.2s ease',
+          }}
+          onMouseEnter={e => {
+            e.currentTarget.style.transform = 'translateY(-4px)'
+            e.currentTarget.style.boxShadow = '0 12px 32px rgba(0,0,0,0.2)'
+            e.currentTarget.style.borderColor = '#3b82f6'
+          }}
+          onMouseLeave={e => {
+            e.currentTarget.style.transform = 'translateY(0)'
+            e.currentTarget.style.boxShadow = '0 4px 24px rgba(0,0,0,0.15)'
+            e.currentTarget.style.borderColor = 'transparent'
+          }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '20px' }}>
+              <div style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '16px',
+                background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <Lightbulb size={32} color="#1e293b" />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{
+                  display: 'inline-block',
+                  background: 'rgba(251, 191, 36, 0.2)',
+                  color: '#fbbf24',
+                  padding: '4px 12px',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  marginBottom: '8px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px'
+                }}>
+                  Framework
+                </div>
+                <h2 style={{ margin: '0 0 8px', fontSize: '24px', fontWeight: 700 }}>
+                  Cross-Company Job Solutions
+                </h2>
+                <p style={{ margin: '0 0 16px', opacity: 0.9, lineHeight: 1.6 }}>
+                  Customer-centric design: solving 10 high-value jobs that are impossible with single-company data.
+                  From "Should I Panic?" to "Your Story Together" - see how pooled data fulfills real customer needs.
+                </p>
+                <div style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  marginBottom: '16px'
+                }}>
+                  {['High-Anxiety Moments', 'Chronic Anxiety', 'Identity & Social', 'Life Transitions', 'Meaning & Connection'].map(cat => (
+                    <span key={cat} style={{
+                      fontSize: '12px',
+                      padding: '4px 10px',
+                      background: 'rgba(255,255,255,0.1)',
+                      borderRadius: '4px'
+                    }}>
+                      {cat}
+                    </span>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#fbbf24' }}>
+                  <span style={{ fontWeight: 600 }}>Explore the Framework</span>
+                  <ArrowRight size={20} />
+                </div>
+              </div>
+            </div>
+          </Link>
+
+          {/* Data Overview */}
+          <Link to="/apps/data-overview" style={{
+            display: 'block',
+            background: 'linear-gradient(135deg, #0f766e 0%, #14b8a6 100%)',
+            borderRadius: '16px',
+            padding: '24px',
+            textDecoration: 'none',
+            color: 'white',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+            border: '2px solid transparent',
+            transition: 'all 0.2s ease',
+            marginTop: '16px'
+          }}
+          onMouseEnter={e => {
+            e.currentTarget.style.transform = 'translateY(-2px)'
+            e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.15)'
+          }}
+          onMouseLeave={e => {
+            e.currentTarget.style.transform = 'translateY(0)'
+            e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.12)'
+          }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                background: 'rgba(255,255,255,0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <Database size={24} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{
+                  display: 'inline-block',
+                  background: 'rgba(255,255,255,0.2)',
+                  padding: '2px 10px',
+                  borderRadius: '4px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  marginBottom: '6px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px'
+                }}>
+                  Data
+                </div>
+                <h3 style={{ margin: '0 0 4px', fontSize: '18px', fontWeight: 600 }}>
+                  Synthetic Data Overview
+                </h3>
+                <p style={{ margin: 0, opacity: 0.9, fontSize: '14px' }}>
+                  ~45K users, ~73K pets, 1M+ activity records across 4 companies
+                </p>
+              </div>
+              <ArrowRight size={20} style={{ opacity: 0.8 }} />
+            </div>
+          </Link>
+
+          {/* Cross-Company Intelligence Document */}
+          <Link to="/apps/cross-company-intelligence" style={{
+            display: 'block',
+            background: 'linear-gradient(135deg, #6d28d9 0%, #8b5cf6 100%)',
+            borderRadius: '16px',
+            padding: '24px',
+            textDecoration: 'none',
+            color: 'white',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+            border: '2px solid transparent',
+            transition: 'all 0.2s ease',
+            marginTop: '16px'
+          }}
+          onMouseEnter={e => {
+            e.currentTarget.style.transform = 'translateY(-2px)'
+            e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.15)'
+          }}
+          onMouseLeave={e => {
+            e.currentTarget.style.transform = 'translateY(0)'
+            e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.12)'
+          }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                background: 'rgba(255,255,255,0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <BookOpen size={24} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{
+                  display: 'inline-block',
+                  background: 'rgba(255,255,255,0.2)',
+                  padding: '2px 10px',
+                  borderRadius: '4px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  marginBottom: '6px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px'
+                }}>
+                  Strategy Document
+                </div>
+                <h3 style={{ margin: '0 0 4px', fontSize: '18px', fontWeight: 600 }}>
+                  Cross-Company Data Intelligence
+                </h3>
+                <p style={{ margin: 0, opacity: 0.9, fontSize: '14px' }}>
+                  120+ opportunities from obvious to emergent phenomena • 16 parts • Full analysis
+                </p>
+              </div>
+              <ArrowRight size={20} style={{ opacity: 0.8 }} />
+            </div>
           </Link>
         </div>
 

@@ -328,6 +328,25 @@ export function SocialRiskNetwork() {
           <strong>Previously impossible:</strong> Vets can't track who your dog plays with. Dog parks don't record illness outbreaks.
           By linking social connections to health records, we can see: <em>how illness spreads through pet social networks.</em>
         </p>
+
+        {/* Company Data Sources */}
+        <div className="company-sources">
+          <div className="company-badge">
+            <span className="company-name">Biscuit / Dog Parks</span>
+            <span className="company-data">social_connections_extra</span>
+            <span className="data-fields">connection_type, interaction_count</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Waggel / Joii</span>
+            <span className="company-data">vet_records_extra</span>
+            <span className="data-fields">respiratory diagnoses</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Vet Clinics</span>
+            <span className="company-data">vaccinations_extra</span>
+            <span className="data-fields">vaccine_name, days_overdue</span>
+          </div>
+        </div>
       </section>
 
       {/* Pet Lookup Section */}
@@ -739,6 +758,49 @@ export function SocialRiskNetwork() {
 
         .fusion-explanation em {
           color: #c4b5fd;
+        }
+
+        /* Company Data Source Badges */
+        .company-sources {
+          display: flex;
+          gap: 1rem;
+          justify-content: center;
+          flex-wrap: wrap;
+          margin-top: 1.5rem;
+          padding-top: 1.5rem;
+          border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .company-badge {
+          background: rgba(255,255,255,0.08);
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 0.5rem;
+          padding: 0.75rem 1rem;
+          text-align: center;
+          min-width: 160px;
+        }
+
+        .company-badge .company-name {
+          display: block;
+          font-weight: 600;
+          font-size: 0.85rem;
+          color: #fbbf24;
+          margin-bottom: 0.25rem;
+        }
+
+        .company-badge .company-data {
+          display: block;
+          font-size: 0.7rem;
+          color: #c4b5fd;
+          font-family: monospace;
+          margin-bottom: 0.25rem;
+        }
+
+        .company-badge .data-fields {
+          display: block;
+          font-size: 0.65rem;
+          color: rgba(255,255,255,0.6);
+          line-height: 1.3;
         }
 
         .hero-insight {

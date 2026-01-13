@@ -283,6 +283,20 @@ export function BreederReportCard() {
           <strong>Previously impossible:</strong> Breeders don't see long-term health outcomes. Vets don't know where pets came from.
           By linking these records, we can finally answer: <em>which breeders and rescues produce the healthiest pets?</em>
         </p>
+
+        {/* Company Data Sources */}
+        <div className="company-sources">
+          <div className="company-badge">
+            <span className="company-name">Breeder Registry</span>
+            <span className="company-data">breeder_lineage_extra</span>
+            <span className="data-fields">source_type, source_name, hereditary_conditions, genetic_testing</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Waggel / Joii</span>
+            <span className="company-data">vet_records_extra</span>
+            <span className="data-fields">total_cost, condition_category, visit_type</span>
+          </div>
+        </div>
       </section>
 
       {/* Source Type Comparison */}
@@ -643,6 +657,49 @@ export function BreederReportCard() {
 
         .fusion-explanation em {
           color: #93c5fd;
+        }
+
+        /* Company Data Source Badges */
+        .company-sources {
+          display: flex;
+          gap: 1rem;
+          justify-content: center;
+          flex-wrap: wrap;
+          margin-top: 1.5rem;
+          padding-top: 1.5rem;
+          border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .company-badge {
+          background: rgba(255,255,255,0.08);
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 0.5rem;
+          padding: 0.75rem 1rem;
+          text-align: center;
+          min-width: 180px;
+        }
+
+        .company-badge .company-name {
+          display: block;
+          font-weight: 600;
+          font-size: 0.85rem;
+          color: #fbbf24;
+          margin-bottom: 0.25rem;
+        }
+
+        .company-badge .company-data {
+          display: block;
+          font-size: 0.7rem;
+          color: #93c5fd;
+          font-family: monospace;
+          margin-bottom: 0.25rem;
+        }
+
+        .company-badge .data-fields {
+          display: block;
+          font-size: 0.65rem;
+          color: rgba(255,255,255,0.6);
+          line-height: 1.3;
         }
 
         .hero-question h2 {

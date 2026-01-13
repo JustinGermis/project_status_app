@@ -333,6 +333,20 @@ export function FoodImpactCalculator() {
           <strong>Previously impossible:</strong> Pet food companies don't see vet bills. Vets don't track what pets eat.
           By combining these datasets, we can finally answer: <em>does food brand actually affect health outcomes?</em>
         </p>
+
+        {/* Company Data Sources */}
+        <div className="company-sources">
+          <div className="company-badge">
+            <span className="company-name">Biscuit / Retailers</span>
+            <span className="company-data">nutrition_extra</span>
+            <span className="data-fields">food_brand, food_type, serving_size</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Waggel / Joii</span>
+            <span className="company-data">vet_records_extra</span>
+            <span className="data-fields">food_brand_at_time, condition_category, total_cost</span>
+          </div>
+        </div>
       </section>
 
       {/* Data Status Banner */}
@@ -803,6 +817,49 @@ export function FoodImpactCalculator() {
 
         .fusion-explanation em {
           color: #86efac;
+        }
+
+        /* Company Data Source Badges */
+        .company-sources {
+          display: flex;
+          gap: 1rem;
+          justify-content: center;
+          flex-wrap: wrap;
+          margin-top: 1.5rem;
+          padding-top: 1.5rem;
+          border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .company-badge {
+          background: rgba(255,255,255,0.08);
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 0.5rem;
+          padding: 0.75rem 1rem;
+          text-align: center;
+          min-width: 180px;
+        }
+
+        .company-badge .company-name {
+          display: block;
+          font-weight: 600;
+          font-size: 0.85rem;
+          color: #fbbf24;
+          margin-bottom: 0.25rem;
+        }
+
+        .company-badge .company-data {
+          display: block;
+          font-size: 0.7rem;
+          color: #86efac;
+          font-family: monospace;
+          margin-bottom: 0.25rem;
+        }
+
+        .company-badge .data-fields {
+          display: block;
+          font-size: 0.65rem;
+          color: rgba(255,255,255,0.6);
+          line-height: 1.3;
         }
 
         .big-insight {

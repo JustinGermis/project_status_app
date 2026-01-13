@@ -345,6 +345,20 @@ export function ActivityEarlyWarning() {
           <strong>Previously impossible:</strong> Activity trackers can't tell if your dog is sick. Vets only see problems after they happen.
           By linking activity patterns to illness visits, we discovered: <em>activity drops predict vet visits days in advance.</em>
         </p>
+
+        {/* Company Data Sources */}
+        <div className="company-sources">
+          <div className="company-badge">
+            <span className="company-name">PitPat</span>
+            <span className="company-data">pitpat_daily_summaries</span>
+            <span className="data-fields">active_mins, rest_mins, distance_km</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Waggel / Joii</span>
+            <span className="company-data">vet_records_extra</span>
+            <span className="data-fields">pre_visit_activity_drop, activity_drop_days_before, visit_type</span>
+          </div>
+        </div>
       </section>
 
       {/* The Big Insight */}
@@ -791,6 +805,49 @@ export function ActivityEarlyWarning() {
 
         .fusion-explanation em {
           color: #fca5a5;
+        }
+
+        /* Company Data Source Badges */
+        .company-sources {
+          display: flex;
+          gap: 1rem;
+          justify-content: center;
+          flex-wrap: wrap;
+          margin-top: 1.5rem;
+          padding-top: 1.5rem;
+          border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .company-badge {
+          background: rgba(255,255,255,0.08);
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 0.5rem;
+          padding: 0.75rem 1rem;
+          text-align: center;
+          min-width: 180px;
+        }
+
+        .company-badge .company-name {
+          display: block;
+          font-weight: 600;
+          font-size: 0.85rem;
+          color: #fbbf24;
+          margin-bottom: 0.25rem;
+        }
+
+        .company-badge .company-data {
+          display: block;
+          font-size: 0.7rem;
+          color: #fca5a5;
+          font-family: monospace;
+          margin-bottom: 0.25rem;
+        }
+
+        .company-badge .data-fields {
+          display: block;
+          font-size: 0.65rem;
+          color: rgba(255,255,255,0.6);
+          line-height: 1.3;
         }
 
         .hero-insight {

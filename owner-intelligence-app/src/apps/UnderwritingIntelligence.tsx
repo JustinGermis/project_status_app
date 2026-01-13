@@ -394,6 +394,35 @@ export function UnderwritingIntelligence() {
           <strong>The underwriting gap:</strong> Traditional policies rely on breed and age. But activity levels, food quality, training methods, and breeder reputation
           are <em>stronger predictors of claims than breed alone.</em> This tool gives you those signals.
         </p>
+
+        {/* Company Data Sources */}
+        <div className="company-sources">
+          <div className="company-badge">
+            <span className="company-name">PitPat</span>
+            <span className="company-data">pitpat_daily_summaries</span>
+            <span className="data-fields">activity_score</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Biscuit</span>
+            <span className="company-data">nutrition_extra</span>
+            <span className="data-fields">food_tier</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Breeder Registry</span>
+            <span className="company-data">breeder_lineage_extra</span>
+            <span className="data-fields">source_type, genetic_testing</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Trainers</span>
+            <span className="company-data">training_extra</span>
+            <span className="data-fields">method, behavioral_outcomes</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Waggel</span>
+            <span className="company-data">waggel_claims</span>
+            <span className="data-fields">claim_amount, condition</span>
+          </div>
+        </div>
       </section>
 
       {/* Policy Lookup Section */}
@@ -850,6 +879,49 @@ export function UnderwritingIntelligence() {
 
         .fusion-explanation em {
           color: #67e8f9;
+        }
+
+        /* Company Data Source Badges */
+        .company-sources {
+          display: flex;
+          gap: 0.6rem;
+          justify-content: center;
+          flex-wrap: wrap;
+          margin-top: 1.5rem;
+          padding-top: 1.5rem;
+          border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .company-badge {
+          background: rgba(255,255,255,0.08);
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 0.5rem;
+          padding: 0.5rem 0.7rem;
+          text-align: center;
+          min-width: 120px;
+        }
+
+        .company-badge .company-name {
+          display: block;
+          font-weight: 600;
+          font-size: 0.75rem;
+          color: #fbbf24;
+          margin-bottom: 0.15rem;
+        }
+
+        .company-badge .company-data {
+          display: block;
+          font-size: 0.6rem;
+          color: #67e8f9;
+          font-family: monospace;
+          margin-bottom: 0.15rem;
+        }
+
+        .company-badge .data-fields {
+          display: block;
+          font-size: 0.55rem;
+          color: rgba(255,255,255,0.6);
+          line-height: 1.3;
         }
 
         .portfolio-overview, .risk-factors, .profile-browser, .data-integration {

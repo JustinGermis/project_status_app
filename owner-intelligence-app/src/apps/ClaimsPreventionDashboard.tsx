@@ -418,6 +418,30 @@ export function ClaimsPreventionDashboard() {
           Activity drops, supplement purchases, and symptom searches all predict upcoming claims.
           <em>Intervene early, save money.</em>
         </p>
+
+        {/* Company Data Sources */}
+        <div className="company-sources">
+          <div className="company-badge">
+            <span className="company-name">PitPat</span>
+            <span className="company-data">pitpat_daily_summaries</span>
+            <span className="data-fields">activity drops before claims</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Waggel</span>
+            <span className="company-data">waggel_claims</span>
+            <span className="data-fields">claim_amount, condition</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Joii</span>
+            <span className="company-data">joii_ai_triage_sessions</span>
+            <span className="data-fields">symptom_reports, urgency</span>
+          </div>
+          <div className="company-badge">
+            <span className="company-name">Retailers</span>
+            <span className="company-data">purchases_extra</span>
+            <span className="data-fields">preceded_health_event, days_before</span>
+          </div>
+        </div>
       </section>
 
       {/* Executive Summary */}
@@ -838,6 +862,49 @@ export function ClaimsPreventionDashboard() {
 
         .fusion-explanation em {
           color: #c4b5fd;
+        }
+
+        /* Company Data Source Badges */
+        .company-sources {
+          display: flex;
+          gap: 0.75rem;
+          justify-content: center;
+          flex-wrap: wrap;
+          margin-top: 1.5rem;
+          padding-top: 1.5rem;
+          border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .company-badge {
+          background: rgba(255,255,255,0.08);
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 0.5rem;
+          padding: 0.6rem 0.8rem;
+          text-align: center;
+          min-width: 140px;
+        }
+
+        .company-badge .company-name {
+          display: block;
+          font-weight: 600;
+          font-size: 0.8rem;
+          color: #fbbf24;
+          margin-bottom: 0.2rem;
+        }
+
+        .company-badge .company-data {
+          display: block;
+          font-size: 0.65rem;
+          color: #c4b5fd;
+          font-family: monospace;
+          margin-bottom: 0.2rem;
+        }
+
+        .company-badge .data-fields {
+          display: block;
+          font-size: 0.6rem;
+          color: rgba(255,255,255,0.6);
+          line-height: 1.3;
         }
 
         .executive-summary {
