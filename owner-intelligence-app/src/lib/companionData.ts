@@ -436,7 +436,34 @@ export async function fetchCompanionPets(ownerEmail?: string): Promise<Companion
     });
   }
 
-  return pets.sort((a, b) => b.actions.filter(x => x.priority === 'urgent').length - a.actions.filter(x => x.priority === 'urgent').length);
+  // Sort pets to prioritize those with the most data sources connected
+  // This ensures the default selected pet has nutrition, social, and vet data to show
+  return pets.sort((a, b) => {
+    // Count data sources for each pet
+    const aDataSources = [
+      a.nutrition.currentFood ? 1 : 0,
+      a.social.connectionCount > 0 ? 1 : 0,
+      a.health.vetRecords.length > 0 ? 1 : 0,
+      a.training.method ? 1 : 0,
+      a.activity.dailyGoalPct > 0 ? 1 : 0
+    ].reduce((sum, v) => sum + v, 0);
+
+    const bDataSources = [
+      b.nutrition.currentFood ? 1 : 0,
+      b.social.connectionCount > 0 ? 1 : 0,
+      b.health.vetRecords.length > 0 ? 1 : 0,
+      b.training.method ? 1 : 0,
+      b.activity.dailyGoalPct > 0 ? 1 : 0
+    ].reduce((sum, v) => sum + v, 0);
+
+    // Primary sort: more data sources first
+    if (bDataSources !== aDataSources) {
+      return bDataSources - aDataSources;
+    }
+
+    // Secondary sort: urgent actions
+    return b.actions.filter(x => x.priority === 'urgent').length - a.actions.filter(x => x.priority === 'urgent').length;
+  });
 }
 
 // ============================================

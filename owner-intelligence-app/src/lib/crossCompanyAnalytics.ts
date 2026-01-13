@@ -888,7 +888,7 @@ function calculateBreederOutcomes(
 
   // Assign pets to sources (pitpat_dogs uses dog_id)
   for (const p of pets) {
-    const petId = p.dog_id || p.pet_id;
+    const petId = String(p.dog_id || p.pet_id); // Convert to string for consistent Map lookup
     const source = petToSource.get(petId) || 'unknown';
     const stats = sourceStats.get(source);
     if (stats) {
@@ -903,7 +903,7 @@ function calculateBreederOutcomes(
 
   // Count claims per source (use pitpat_dog_id to link to pitpat_dogs)
   for (const c of claims) {
-    const linkedPetId = c.pitpat_dog_id || c.pet_id;
+    const linkedPetId = String(c.pitpat_dog_id || c.pet_id); // Convert to string for consistent Map lookup
     const source = petToSource.get(linkedPetId) || 'unknown';
     const stats = sourceStats.get(source);
     if (stats) {
