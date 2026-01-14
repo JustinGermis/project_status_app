@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Heart,
@@ -11,7 +12,13 @@ import {
   User,
   Lightbulb,
   Database,
-  BookOpen
+  BookOpen,
+  HelpCircle,
+  ChevronDown,
+  ChevronUp,
+  Zap,
+  Target,
+  FlaskConical
 } from 'lucide-react'
 
 interface AppCardProps {
@@ -118,6 +125,171 @@ function AppCard({ title, description, icon, path, companies, audience, jtbd }: 
         <ArrowRight size={20} style={{ color: '#9ca3af' }} />
       </div>
     </Link>
+  )
+}
+
+interface FAQItem {
+  question: string
+  answer: string
+}
+
+function SyntheticDataExplainer() {
+  const [expandedFaq, setExpandedFaq] = useState<number | null>(null)
+
+  const faqs: FAQItem[] = [
+    {
+      question: "Is this real data?",
+      answer: "No—and that's intentional. This is Phase 1: Opportunity Discovery. We use synthetic data to rapidly explore 120+ potential applications without the cost, time, or privacy concerns of integrating real datasets. Phase 2 validates the most promising opportunities with actual data."
+    },
+    {
+      question: "If it's synthetic, how can we trust the insights?",
+      answer: "The synthetic data isn't random—it's modeled with constraints based on published research (canine health studies, pet owner behavior, insurance actuarial data). The correlations are 'directionally correct': activity drops before illness, premium food correlates with fewer GI claims. These are testable hypotheses, not production conclusions."
+    },
+    {
+      question: "What's the point if we still need real data later?",
+      answer: "Speed and de-risking. Traditional approach: 6-12 months negotiating data access, then discovering most ideas don't work. Our approach: 2 weeks to identify the 5-7 high-probability opportunities worth pursuing. We've already 'failed fast' on 140+ ideas so you invest only in winners."
+    },
+    {
+      question: "How accurate are the correlations shown?",
+      answer: "The magnitude may differ from reality, but the direction and relationships are grounded in research. For example, we know activity monitoring predicts illness—our synthetic data models this at ~75% correlation. Real-world validation in Phase 2 will refine these numbers, but the opportunity itself is proven."
+    }
+  ]
+
+  return (
+    <div style={{
+      background: 'linear-gradient(135deg, #fefce8 0%, #fef9c3 100%)',
+      border: '2px solid #eab308',
+      borderRadius: '16px',
+      padding: '24px',
+      marginBottom: '32px'
+    }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', marginBottom: '20px' }}>
+        <div style={{
+          width: '48px',
+          height: '48px',
+          borderRadius: '12px',
+          background: '#eab308',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0
+        }}>
+          <FlaskConical size={24} color="white" />
+        </div>
+        <div>
+          <h2 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 700, color: '#713f12' }}>
+            What You're Looking At: AI-Accelerated Prototypes
+          </h2>
+          <p style={{ margin: 0, fontSize: '14px', color: '#a16207' }}>
+            Phase 1 exploration using synthetic data to identify high-value opportunities
+          </p>
+        </div>
+      </div>
+
+      {/* Value Props */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: '16px',
+        marginBottom: '20px'
+      }}>
+        <div style={{
+          background: 'white',
+          borderRadius: '12px',
+          padding: '16px',
+          border: '1px solid #fde047'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <Zap size={18} color="#ca8a04" />
+            <span style={{ fontWeight: 600, color: '#713f12', fontSize: '14px' }}>2 Weeks vs 12 Months</span>
+          </div>
+          <p style={{ margin: 0, fontSize: '13px', color: '#78716c', lineHeight: 1.5 }}>
+            Compressed discovery timeline. Test ideas before committing to data integration.
+          </p>
+        </div>
+        <div style={{
+          background: 'white',
+          borderRadius: '12px',
+          padding: '16px',
+          border: '1px solid #fde047'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <Target size={18} color="#ca8a04" />
+            <span style={{ fontWeight: 600, color: '#713f12', fontSize: '14px' }}>120+ Ideas Explored</span>
+          </div>
+          <p style={{ margin: 0, fontSize: '13px', color: '#78716c', lineHeight: 1.5 }}>
+            Already failed fast on most. What remains are the highest-probability opportunities.
+          </p>
+        </div>
+        <div style={{
+          background: 'white',
+          borderRadius: '12px',
+          padding: '16px',
+          border: '1px solid #fde047'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <FlaskConical size={18} color="#ca8a04" />
+            <span style={{ fontWeight: 600, color: '#713f12', fontSize: '14px' }}>Testable Hypotheses</span>
+          </div>
+          <p style={{ margin: 0, fontSize: '13px', color: '#78716c', lineHeight: 1.5 }}>
+            Not production insights—directionally correct models ready for Phase 2 validation.
+          </p>
+        </div>
+      </div>
+
+      {/* FAQ Section */}
+      <div style={{ borderTop: '1px solid #fde047', paddingTop: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+          <HelpCircle size={18} color="#ca8a04" />
+          <span style={{ fontWeight: 600, color: '#713f12', fontSize: '14px' }}>Common Questions</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {faqs.map((faq, index) => (
+            <div
+              key={index}
+              style={{
+                background: 'white',
+                borderRadius: '8px',
+                border: '1px solid #fde047',
+                overflow: 'hidden'
+              }}
+            >
+              <button
+                onClick={() => setExpandedFaq(expandedFaq === index ? null : index)}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '12px 16px',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  fontSize: '14px',
+                  fontWeight: 500,
+                  color: '#713f12'
+                }}
+              >
+                {faq.question}
+                {expandedFaq === index ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </button>
+              {expandedFaq === index && (
+                <div style={{
+                  padding: '0 16px 12px',
+                  fontSize: '13px',
+                  color: '#78716c',
+                  lineHeight: 1.6
+                }}>
+                  {faq.answer}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -234,26 +406,10 @@ export function AppsIndex() {
             </div>
           </div>
 
-          {/* Link to Companion */}
-          <Link to="/" style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            marginTop: '24px',
-            padding: '12px 24px',
-            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-            color: 'white',
-            borderRadius: '8px',
-            textDecoration: 'none',
-            fontWeight: 600,
-            fontSize: '14px',
-            boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
-          }}>
-            <Heart size={18} />
-            Open Companion App
-            <ArrowRight size={16} />
-          </Link>
         </div>
+
+        {/* Synthetic Data Explainer */}
+        <SyntheticDataExplainer />
 
         {/* Featured: Job Solutions Framework */}
         <div style={{ marginBottom: '48px' }}>
@@ -510,38 +666,6 @@ export function AppsIndex() {
           </div>
         </div>
 
-        {/* Data Sources Info */}
-        <div style={{
-          marginTop: '48px',
-          background: 'white',
-          borderRadius: '16px',
-          padding: '24px',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
-        }}>
-          <h3 style={{ margin: '0 0 16px', fontSize: '18px', fontWeight: 600, color: '#111827' }}>
-            About the Data
-          </h3>
-          <p style={{ margin: 0, color: '#6b7280', lineHeight: 1.6 }}>
-            These apps demonstrate the power of cross-company data correlation using synthetic pet data
-            with embedded correlations. The data includes activity tracking (PitPat), insurance claims (Waggel),
-            vet consultations (Joii), walk tracking (Biscuit), and enriched tables for nutrition, training,
-            social connections, vaccinations, and breeder lineage. All insights come from real database queries.
-          </p>
-        </div>
-
-        {/* Back to Companion */}
-        <div style={{ textAlign: 'center', marginTop: '32px' }}>
-          <Link to="/" style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            color: '#6b7280',
-            textDecoration: 'none',
-            fontSize: '14px'
-          }}>
-            Back to Companion Platform
-          </Link>
-        </div>
       </div>
     </div>
   )
