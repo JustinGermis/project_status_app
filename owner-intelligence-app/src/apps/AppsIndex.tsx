@@ -157,11 +157,11 @@ function SyntheticDataExplainer() {
 
   return (
     <div style={{
-      background: 'linear-gradient(135deg, #fefce8 0%, #fef9c3 100%)',
-      border: '2px solid #eab308',
+      background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
       borderRadius: '16px',
       padding: '24px',
-      marginBottom: '32px'
+      marginBottom: '32px',
+      boxShadow: '0 4px 20px rgba(99, 102, 241, 0.15)'
     }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', marginBottom: '20px' }}>
@@ -169,7 +169,7 @@ function SyntheticDataExplainer() {
           width: '48px',
           height: '48px',
           borderRadius: '12px',
-          background: '#eab308',
+          background: 'linear-gradient(135deg, #818cf8 0%, #6366f1 100%)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -178,10 +178,10 @@ function SyntheticDataExplainer() {
           <FlaskConical size={24} color="white" />
         </div>
         <div>
-          <h2 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 700, color: '#713f12' }}>
+          <h2 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 700, color: '#e0e7ff' }}>
             What You're Looking At: AI-Accelerated Prototypes
           </h2>
-          <p style={{ margin: 0, fontSize: '14px', color: '#a16207' }}>
+          <p style={{ margin: 0, fontSize: '14px', color: '#a5b4fc' }}>
             Phase 1 exploration using synthetic data to identify high-value opportunities
           </p>
         </div>
@@ -195,63 +195,63 @@ function SyntheticDataExplainer() {
         marginBottom: '20px'
       }}>
         <div style={{
-          background: 'white',
+          background: 'rgba(255, 255, 255, 0.08)',
           borderRadius: '12px',
           padding: '16px',
-          border: '1px solid #fde047'
+          border: '1px solid rgba(165, 180, 252, 0.2)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <Zap size={18} color="#ca8a04" />
-            <span style={{ fontWeight: 600, color: '#713f12', fontSize: '14px' }}>2 Weeks vs 12 Months</span>
+            <Zap size={18} color="#a5b4fc" />
+            <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>2 Weeks vs 12 Months</span>
           </div>
-          <p style={{ margin: 0, fontSize: '13px', color: '#78716c', lineHeight: 1.5 }}>
+          <p style={{ margin: 0, fontSize: '13px', color: '#a5b4fc', lineHeight: 1.5 }}>
             Compressed discovery timeline. Test ideas before committing to data integration.
           </p>
         </div>
         <div style={{
-          background: 'white',
+          background: 'rgba(255, 255, 255, 0.08)',
           borderRadius: '12px',
           padding: '16px',
-          border: '1px solid #fde047'
+          border: '1px solid rgba(165, 180, 252, 0.2)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <Target size={18} color="#ca8a04" />
-            <span style={{ fontWeight: 600, color: '#713f12', fontSize: '14px' }}>120+ Ideas Explored</span>
+            <Target size={18} color="#a5b4fc" />
+            <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>120+ Ideas Explored</span>
           </div>
-          <p style={{ margin: 0, fontSize: '13px', color: '#78716c', lineHeight: 1.5 }}>
+          <p style={{ margin: 0, fontSize: '13px', color: '#a5b4fc', lineHeight: 1.5 }}>
             Already failed fast on most. What remains are the highest-probability opportunities.
           </p>
         </div>
         <div style={{
-          background: 'white',
+          background: 'rgba(255, 255, 255, 0.08)',
           borderRadius: '12px',
           padding: '16px',
-          border: '1px solid #fde047'
+          border: '1px solid rgba(165, 180, 252, 0.2)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <FlaskConical size={18} color="#ca8a04" />
-            <span style={{ fontWeight: 600, color: '#713f12', fontSize: '14px' }}>Testable Hypotheses</span>
+            <FlaskConical size={18} color="#a5b4fc" />
+            <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>Testable Hypotheses</span>
           </div>
-          <p style={{ margin: 0, fontSize: '13px', color: '#78716c', lineHeight: 1.5 }}>
+          <p style={{ margin: 0, fontSize: '13px', color: '#a5b4fc', lineHeight: 1.5 }}>
             Not production insights—directionally correct models ready for Phase 2 validation.
           </p>
         </div>
       </div>
 
       {/* FAQ Section */}
-      <div style={{ borderTop: '1px solid #fde047', paddingTop: '16px' }}>
+      <div style={{ borderTop: '1px solid rgba(165, 180, 252, 0.2)', paddingTop: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-          <HelpCircle size={18} color="#ca8a04" />
-          <span style={{ fontWeight: 600, color: '#713f12', fontSize: '14px' }}>Common Questions</span>
+          <HelpCircle size={18} color="#a5b4fc" />
+          <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>Common Questions</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {faqs.map((faq, index) => (
             <div
               key={index}
               style={{
-                background: 'white',
+                background: 'rgba(255, 255, 255, 0.05)',
                 borderRadius: '8px',
-                border: '1px solid #fde047',
+                border: '1px solid rgba(165, 180, 252, 0.15)',
                 overflow: 'hidden'
               }}
             >
@@ -269,17 +269,17 @@ function SyntheticDataExplainer() {
                   textAlign: 'left',
                   fontSize: '14px',
                   fontWeight: 500,
-                  color: '#713f12'
+                  color: '#e0e7ff'
                 }}
               >
                 {faq.question}
-                {expandedFaq === index ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                {expandedFaq === index ? <ChevronUp size={18} color="#a5b4fc" /> : <ChevronDown size={18} color="#a5b4fc" />}
               </button>
               {expandedFaq === index && (
                 <div style={{
                   padding: '0 16px 12px',
                   fontSize: '13px',
-                  color: '#78716c',
+                  color: '#a5b4fc',
                   lineHeight: 1.6
                 }}>
                   {faq.answer}
