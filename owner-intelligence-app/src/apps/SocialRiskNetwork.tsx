@@ -9,6 +9,7 @@
 
 import { useState, useEffect } from 'react';
 import { fetchAllRows } from '../lib/supabasePagination';
+import { BackToApps } from '../components/AppHeader';
 // DataStatus and EmptyDataState imported for future use
 // import { DataStatus, EmptyDataState } from '../components/DataStatus';
 
@@ -280,6 +281,7 @@ export function SocialRiskNetwork() {
   if (loading) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="loading">
           <div className="spinner"></div>
           <p>Analyzing social networks and health patterns...</p>
@@ -291,6 +293,7 @@ export function SocialRiskNetwork() {
   if (error) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="error-state">
           <h2>Unable to load data</h2>
           <p>{error}</p>
@@ -302,6 +305,7 @@ export function SocialRiskNetwork() {
 
   return (
     <div className="app-container social-risk">
+      <BackToApps />
       <header className="app-header">
         <h1>Social Health Network</h1>
         <p className="subtitle">Is your dog's social circle putting them at risk?</p>

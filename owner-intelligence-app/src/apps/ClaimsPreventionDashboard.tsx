@@ -9,6 +9,7 @@
 
 import { useState, useEffect } from 'react';
 import { fetchAllRows } from '../lib/supabasePagination';
+import { BackToApps } from '../components/AppHeader';
 // DataStatus and EmptyDataState imported for future use
 // import { DataStatus, EmptyDataState } from '../components/DataStatus';
 
@@ -363,6 +364,7 @@ export function ClaimsPreventionDashboard() {
   if (loading) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="loading">
           <div className="spinner"></div>
           <p>Analyzing claims prevention opportunities...</p>
@@ -374,6 +376,7 @@ export function ClaimsPreventionDashboard() {
   if (error) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="error-state">
           <h2>Unable to load data</h2>
           <p>{error}</p>
@@ -385,6 +388,7 @@ export function ClaimsPreventionDashboard() {
 
   return (
     <div className="app-container prevention-dashboard">
+      <BackToApps />
       <header className="app-header">
         <div className="header-badge">INTERNAL</div>
         <h1>Claims Prevention Dashboard</h1>

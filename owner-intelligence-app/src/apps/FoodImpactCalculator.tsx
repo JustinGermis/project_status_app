@@ -10,6 +10,7 @@
 import { useState, useEffect } from 'react';
 import { fetchAllRows } from '../lib/supabasePagination';
 import { DataStatus, EmptyDataState } from '../components/DataStatus';
+import { BackToApps } from '../components/AppHeader';
 
 interface FoodBrandStats {
   brand: string;
@@ -274,6 +275,7 @@ export function FoodImpactCalculator() {
   if (loading) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="loading">
           <div className="spinner"></div>
           <p>Analyzing food brands and health outcomes...</p>
@@ -285,6 +287,7 @@ export function FoodImpactCalculator() {
   if (error) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="error-state">
           <h2>Unable to load data</h2>
           <p>{error}</p>
@@ -307,6 +310,7 @@ export function FoodImpactCalculator() {
 
   return (
     <div className="app-container food-calculator">
+      <BackToApps />
       <header className="app-header">
         <h1>Food Impact Calculator</h1>
         <p className="subtitle">How your food choice affects vet bills</p>

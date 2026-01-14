@@ -9,6 +9,7 @@
 
 import { useState, useEffect } from 'react';
 import { fetchAllRows } from '../lib/supabasePagination';
+import { BackToApps } from '../components/AppHeader';
 // DataStatus and EmptyDataState imported for future use
 // import { DataStatus, EmptyDataState } from '../components/DataStatus';
 
@@ -340,6 +341,7 @@ export function UnderwritingIntelligence() {
   if (loading) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="loading">
           <div className="spinner"></div>
           <p>Building risk profiles from cross-company data...</p>
@@ -351,6 +353,7 @@ export function UnderwritingIntelligence() {
   if (error) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="error-state">
           <h2>Unable to load data</h2>
           <p>{error}</p>
@@ -362,6 +365,7 @@ export function UnderwritingIntelligence() {
 
   return (
     <div className="app-container underwriting">
+      <BackToApps />
       <header className="app-header">
         <div className="header-badge">INTERNAL</div>
         <h1>Underwriting Intelligence</h1>

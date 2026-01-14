@@ -8,6 +8,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { fetchAllRows } from '../lib/supabasePagination';
+import { BackToApps } from '../components/AppHeader';
 
 interface ClaimCategory {
   condition_category: string;
@@ -227,6 +228,7 @@ export function DataOverviewDashboard() {
   if (loading) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="loading">
           <div className="spinner"></div>
           <p>Loading data ecosystem overview...</p>
@@ -238,6 +240,7 @@ export function DataOverviewDashboard() {
   if (error) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="error-state">
           <h2>Unable to load data</h2>
           <p>{error}</p>
@@ -249,6 +252,7 @@ export function DataOverviewDashboard() {
 
   return (
     <div className="app-container data-overview">
+      <BackToApps />
       <header className="app-header">
         <h1>Synthetic Data Overview</h1>
         <p className="subtitle">Cross-Company Pet Data Ecosystem</p>

@@ -10,6 +10,7 @@
 
 import { useState, useEffect } from 'react';
 import { fetchAllRows } from '../lib/supabasePagination';
+import { BackToApps } from '../components/AppHeader';
 
 interface JobCategory {
   id: string;
@@ -744,6 +745,7 @@ export function JobSolutionsShowcase() {
   if (loading) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="loading">
           <div className="spinner"></div>
           <p>Loading job solutions framework...</p>
@@ -754,6 +756,7 @@ export function JobSolutionsShowcase() {
 
   return (
     <div className="app-container job-solutions">
+      <BackToApps />
       <header className="app-header">
         <h1>Cross-Company Job Solutions</h1>
         <p className="subtitle">Customer-centric design: solving jobs impossible with single-company data</p>

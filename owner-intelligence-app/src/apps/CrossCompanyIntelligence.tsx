@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react';
+import { BackToApps } from '../components/AppHeader';
 
 interface Section {
   id: string;
@@ -66,6 +67,7 @@ export function CrossCompanyIntelligence() {
 
   return (
     <div className="intelligence-page">
+      <BackToApps />
       {/* Fixed TOC Sidebar */}
       <aside className={`toc-sidebar ${showToc ? 'open' : 'closed'}`}>
         <button className="toc-toggle" onClick={() => setShowToc(!showToc)}>

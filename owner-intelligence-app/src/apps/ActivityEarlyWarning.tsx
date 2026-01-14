@@ -9,6 +9,7 @@
 
 import { useState, useEffect } from 'react';
 import { fetchAllRows } from '../lib/supabasePagination';
+import { BackToApps } from '../components/AppHeader';
 // DataStatus and EmptyDataState imported for future use
 // import { DataStatus, EmptyDataState } from '../components/DataStatus';
 
@@ -297,6 +298,7 @@ export function ActivityEarlyWarning() {
   if (loading) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="loading">
           <div className="spinner"></div>
           <p>Analyzing activity patterns across all pets...</p>
@@ -308,6 +310,7 @@ export function ActivityEarlyWarning() {
   if (error) {
     return (
       <div className="app-container">
+        <BackToApps />
         <div className="error-state">
           <h2>Unable to load data</h2>
           <p>{error}</p>
@@ -319,6 +322,7 @@ export function ActivityEarlyWarning() {
 
   return (
     <div className="app-container early-warning">
+      <BackToApps />
       <header className="app-header">
         <h1>Activity Early Warning</h1>
         <p className="subtitle">Know your pet is getting sick before symptoms appear</p>
