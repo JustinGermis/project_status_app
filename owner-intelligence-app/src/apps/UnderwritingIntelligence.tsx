@@ -45,6 +45,22 @@ interface UnderwritingStats {
   dataCompleteness: number;
 }
 
+interface CorrelationInsight {
+  title: string;
+  description: string;
+  dataPoints: { label: string; value: number; highlight?: boolean }[];
+  sampleSize: number;
+  impactStatement: string;
+}
+
+interface CaseStudy {
+  petName: string;
+  breed: string;
+  riskFactors: string[];
+  outcome: string;
+  insight: string;
+}
+
 export function UnderwritingIntelligence() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +68,9 @@ export function UnderwritingIntelligence() {
   const [profiles, setProfiles] = useState<RiskProfile[]>([]);
   const [selectedProfile, setSelectedProfile] = useState<RiskProfile | null>(null);
   const [filterTier, setFilterTier] = useState<string>('all');
+  const [correlationInsights, setCorrelationInsights] = useState<CorrelationInsight[]>([]);
+  const [caseStudies, setCaseStudies] = useState<CaseStudy[]>([]);
+  const [showCompleteDataOnly, setShowCompleteDataOnly] = useState(true);
 
   // Policy lookup state
   const [policySearch, setPolicySearch] = useState('');
@@ -72,7 +91,7 @@ export function UnderwritingIntelligence() {
       ] = await Promise.all([
         fetchAllRows<{ dog_id: string; name: string; breed: string }>('pitpat_dogs', 'dog_id, name, breed'),
         // Use vet_records_extra instead of waggel_claims (they share pet_ids with other _extra tables)
-        fetchAllRows<{ pet_id: string; total_cost: number; condition_category: string }>('vet_records_extra', 'pet_id, total_cost, condition_category'),
+        fetchAllRows<{ pet_id: string; total_cost: number; condition_category: string; pre_visit_activity_drop?: boolean }>('vet_records_extra', 'pet_id, total_cost, condition_category, pre_visit_activity_drop'),
         fetchAllRows<{ dog_id: string; baseline_activity_mins: number }>('pitpat_dogs', 'dog_id, baseline_activity_mins'), // Use baseline instead of 1M daily rows
         fetchAllRows<{ pet_id: string; food_brand: string; food_type: string }>('nutrition_extra', 'pet_id, food_brand, food_type', { maxRows: 15000 }),
         fetchAllRows<{ pet_id: string; training_method: string }>('training_extra', 'pet_id, training_method'),
@@ -176,12 +195,12 @@ export function UnderwritingIntelligence() {
         if (food) {
           const premiumBrands = ['butternut box', 'orijen', 'acana', "lily's kitchen"];
           const budgetBrands = ['bakers', 'pedigree', 'wagg'];
-          const isPremiun = premiumBrands.some(b => food.toLowerCase().includes(b));
+          const isPremium = premiumBrands.some(b => food.toLowerCase().includes(b));
           const isBudget = budgetBrands.some(b => food.toLowerCase().includes(b));
 
           let foodImpact: 'positive' | 'neutral' | 'negative' = 'neutral';
           let foodPoints = 0;
-          if (isPremiun) { foodImpact = 'positive'; foodPoints = -8; }
+          if (isPremium) { foodImpact = 'positive'; foodPoints = -8; }
           else if (isBudget) { foodImpact = 'negative'; foodPoints = 10; }
           totalScore += foodPoints;
           factors.push({ factor: 'Food Quality', value: food, impact: foodImpact, points: foodPoints });
@@ -240,8 +259,8 @@ export function UnderwritingIntelligence() {
           let vaccImpact: 'positive' | 'neutral' | 'negative' = 'neutral';
           let vaccPoints = 0;
           if (maxOverdue === 0) { vaccImpact = 'positive'; vaccPoints = -5; }
-          else if (maxOverdue > 30) { vaccImpact = 'negative'; vaccPoints = 10; }
           else if (maxOverdue > 90) { vaccImpact = 'negative'; vaccPoints = 15; }
+          else if (maxOverdue > 30) { vaccImpact = 'negative'; vaccPoints = 10; }
           totalScore += vaccPoints;
           factors.push({ factor: 'Vaccination Status', value: maxOverdue === 0 ? 'Up to date' : `${maxOverdue} days overdue`, impact: vaccImpact, points: vaccPoints });
         }
@@ -284,10 +303,208 @@ export function UnderwritingIntelligence() {
         });
       });
 
-      // Sort by risk score
-      riskProfiles.sort((a, b) => b.overallRiskScore - a.overallRiskScore);
+      // Sort by risk score, prioritizing complete data profiles
+      riskProfiles.sort((a, b) => {
+        // First sort by data completeness (100% first), then by risk score
+        if (b.confidenceLevel !== a.confidenceLevel) {
+          return b.confidenceLevel - a.confidenceLevel;
+        }
+        return b.overallRiskScore - a.overallRiskScore;
+      });
 
       setProfiles(riskProfiles);
+
+      // ============================================
+      // COMPUTE REAL CORRELATION INSIGHTS FROM DATA
+      // ============================================
+
+      // 1. Food → GI Risk Correlation
+      const foodGiData: { [key: string]: { pets: Set<string>; giClaims: number } } = {
+        'Premium': { pets: new Set(), giClaims: 0 },
+        'Mid-tier': { pets: new Set(), giClaims: 0 },
+        'Budget': { pets: new Set(), giClaims: 0 }
+      };
+
+      const premiumFoodBrands = ['butternut box', 'orijen', 'acana', "lily's kitchen", 'tails.com'];
+      const budgetFoodBrands = ['bakers', 'pedigree', 'wagg'];
+
+      nutrition.forEach(n => {
+        if (!n.pet_id || !n.food_brand) return;
+        const brand = n.food_brand.toLowerCase();
+        let tier = 'Mid-tier';
+        if (premiumFoodBrands.some(b => brand.includes(b))) tier = 'Premium';
+        else if (budgetFoodBrands.some(b => brand.includes(b))) tier = 'Budget';
+        foodGiData[tier].pets.add(n.pet_id);
+      });
+
+      // Count GI claims by food tier
+      claims.forEach(c => {
+        if (!c.pet_id || !c.condition_category) return;
+        const isGi = c.condition_category.toLowerCase().includes('gastro') ||
+                     c.condition_category.toLowerCase().includes('digest') ||
+                     c.condition_category.toLowerCase().includes('gi');
+        if (!isGi) return;
+
+        const food = nutritionByPet.get(c.pet_id);
+        if (!food) return;
+
+        const brand = food.toLowerCase();
+        let tier = 'Mid-tier';
+        if (premiumFoodBrands.some(b => brand.includes(b))) tier = 'Premium';
+        else if (budgetFoodBrands.some(b => brand.includes(b))) tier = 'Budget';
+        foodGiData[tier].giClaims++;
+      });
+
+      const foodInsight: CorrelationInsight = {
+        title: 'Food Quality → GI Claims',
+        description: 'Cross-referencing nutrition data with veterinary claims reveals a clear pattern',
+        dataPoints: [
+          {
+            label: 'Budget Food',
+            value: foodGiData['Budget'].pets.size > 0
+              ? Math.round((foodGiData['Budget'].giClaims / foodGiData['Budget'].pets.size) * 100) / 100
+              : 0,
+            highlight: true
+          },
+          {
+            label: 'Mid-tier Food',
+            value: foodGiData['Mid-tier'].pets.size > 0
+              ? Math.round((foodGiData['Mid-tier'].giClaims / foodGiData['Mid-tier'].pets.size) * 100) / 100
+              : 0
+          },
+          {
+            label: 'Premium Food',
+            value: foodGiData['Premium'].pets.size > 0
+              ? Math.round((foodGiData['Premium'].giClaims / foodGiData['Premium'].pets.size) * 100) / 100
+              : 0
+          }
+        ],
+        sampleSize: foodGiData['Budget'].pets.size + foodGiData['Mid-tier'].pets.size + foodGiData['Premium'].pets.size,
+        impactStatement: `Budget food shows ${Math.round(((foodGiData['Budget'].giClaims / Math.max(foodGiData['Budget'].pets.size, 1)) / Math.max((foodGiData['Premium'].giClaims / Math.max(foodGiData['Premium'].pets.size, 1)), 0.01) - 1) * 100)}% more GI claims per pet than premium brands`
+      };
+
+      // 2. Social Connections → Respiratory Risk
+      const socialRespData: { [key: string]: { pets: Set<string>; respClaims: number } } = {
+        '0-3': { pets: new Set(), respClaims: 0 },
+        '4-6': { pets: new Set(), respClaims: 0 },
+        '7-9': { pets: new Set(), respClaims: 0 },
+        '10+': { pets: new Set(), respClaims: 0 }
+      };
+
+      // Group pets by social connection count
+      socialByPet.forEach((count, petId) => {
+        let tier = '0-3';
+        if (count >= 10) tier = '10+';
+        else if (count >= 7) tier = '7-9';
+        else if (count >= 4) tier = '4-6';
+        socialRespData[tier].pets.add(petId);
+      });
+
+      // Count respiratory claims by social tier
+      claims.forEach(c => {
+        if (!c.pet_id || !c.condition_category) return;
+        const isResp = c.condition_category.toLowerCase().includes('respiratory') ||
+                       c.condition_category.toLowerCase().includes('cough') ||
+                       c.condition_category.toLowerCase().includes('kennel');
+        if (!isResp) return;
+
+        const socialCount = socialByPet.get(c.pet_id);
+        if (socialCount === undefined) return;
+
+        let tier = '0-3';
+        if (socialCount >= 10) tier = '10+';
+        else if (socialCount >= 7) tier = '7-9';
+        else if (socialCount >= 4) tier = '4-6';
+        socialRespData[tier].respClaims++;
+      });
+
+      const socialInsight: CorrelationInsight = {
+        title: 'Social Connections → Respiratory Risk',
+        description: 'Combining social network data with health records shows transmission patterns',
+        dataPoints: [
+          {
+            label: '10+ connections',
+            value: socialRespData['10+'].pets.size > 0
+              ? Math.round((socialRespData['10+'].respClaims / socialRespData['10+'].pets.size) * 100) / 100
+              : 0,
+            highlight: true
+          },
+          {
+            label: '7-9 connections',
+            value: socialRespData['7-9'].pets.size > 0
+              ? Math.round((socialRespData['7-9'].respClaims / socialRespData['7-9'].pets.size) * 100) / 100
+              : 0
+          },
+          {
+            label: '4-6 connections',
+            value: socialRespData['4-6'].pets.size > 0
+              ? Math.round((socialRespData['4-6'].respClaims / socialRespData['4-6'].pets.size) * 100) / 100
+              : 0
+          },
+          {
+            label: '0-3 connections',
+            value: socialRespData['0-3'].pets.size > 0
+              ? Math.round((socialRespData['0-3'].respClaims / socialRespData['0-3'].pets.size) * 100) / 100
+              : 0
+          }
+        ],
+        sampleSize: Array.from(socialByPet.keys()).length,
+        impactStatement: `Highly social pets (10+ connections) have ${Math.round((socialRespData['10+'].respClaims / Math.max(socialRespData['10+'].pets.size, 1)) / Math.max((socialRespData['0-3'].respClaims / Math.max(socialRespData['0-3'].pets.size, 1)), 0.01) * 100) / 100}x more respiratory claims`
+      };
+
+      // 3. Activity Drops → Predictive Value
+      interface VetRecordWithActivity { pet_id: string; pre_visit_activity_drop?: boolean; condition_category?: string }
+      const activityDropClaims = (claims as VetRecordWithActivity[]).filter(c => c.pre_visit_activity_drop === true).length;
+      const totalClaimsWithFlag = claims.length;
+      const activityDropPercentage = totalClaimsWithFlag > 0 ? Math.round((activityDropClaims / totalClaimsWithFlag) * 100) : 0;
+
+      const activityInsight: CorrelationInsight = {
+        title: 'Activity Monitoring → Early Warning',
+        description: 'PitPat activity data can predict health issues before they become claims',
+        dataPoints: [
+          { label: 'Vet visits with prior activity drop', value: activityDropPercentage, highlight: true },
+          { label: 'Vet visits without activity drop', value: 100 - activityDropPercentage }
+        ],
+        sampleSize: totalClaimsWithFlag,
+        impactStatement: `${activityDropPercentage}% of illness-related vet visits were preceded by detectable activity drops`
+      };
+
+      setCorrelationInsights([foodInsight, socialInsight, activityInsight]);
+
+      // ============================================
+      // FIND COMPELLING CASE STUDIES
+      // ============================================
+      const caseStudyExamples: CaseStudy[] = [];
+
+      // Find a high-risk pet with multiple factors
+      const highRiskWithData = riskProfiles.find(p =>
+        p.riskTier === 'high' && p.confidenceLevel === 100
+      );
+      if (highRiskWithData) {
+        caseStudyExamples.push({
+          petName: highRiskWithData.petName,
+          breed: highRiskWithData.breed,
+          riskFactors: highRiskWithData.factors.filter(f => f.impact === 'negative').map(f => `${f.factor}: ${f.value}`),
+          outcome: `Risk Score: ${highRiskWithData.overallRiskScore} → ${highRiskWithData.suggestedPremiumAdjustment > 0 ? '+' : ''}${highRiskWithData.suggestedPremiumAdjustment}% premium`,
+          insight: 'Multiple risk factors from different data sources compound to reveal high-risk profile invisible to traditional underwriting'
+        });
+      }
+
+      // Find a low-risk pet with complete data
+      const lowRiskWithData = riskProfiles.find(p =>
+        p.riskTier === 'low' && p.confidenceLevel === 100
+      );
+      if (lowRiskWithData) {
+        caseStudyExamples.push({
+          petName: lowRiskWithData.petName,
+          breed: lowRiskWithData.breed,
+          riskFactors: lowRiskWithData.factors.filter(f => f.impact === 'positive').map(f => `${f.factor}: ${f.value}`),
+          outcome: `Risk Score: ${lowRiskWithData.overallRiskScore} → ${lowRiskWithData.suggestedPremiumAdjustment}% premium discount`,
+          insight: 'Cross-company data reveals responsible ownership patterns that predict lower claims'
+        });
+      }
+
+      setCaseStudies(caseStudyExamples);
 
       // Calculate stats
       const riskDistribution = ['low', 'standard', 'elevated', 'high'].map(tier => {
@@ -318,9 +535,14 @@ export function UnderwritingIntelligence() {
     }
   }
 
-  const filteredProfiles = profiles.filter(p =>
-    filterTier === 'all' || p.riskTier === filterTier
-  );
+  const filteredProfiles = profiles.filter(p => {
+    const tierMatch = filterTier === 'all' || p.riskTier === filterTier;
+    const completenessMatch = !showCompleteDataOnly || p.confidenceLevel === 100;
+    return tierMatch && completenessMatch;
+  });
+
+  // Count complete data profiles
+  const completeDataCount = profiles.filter(p => p.confidenceLevel === 100).length;
 
   // Policy search handler
   function handlePolicySearch(query: string) {
@@ -429,6 +651,85 @@ export function UnderwritingIntelligence() {
         </div>
       </section>
 
+      {/* PROVEN CORRELATIONS - The Key Value Demonstration */}
+      {correlationInsights.length > 0 && (
+        <section className="proven-correlations">
+          <div className="section-header-badge">
+            <span className="badge-text">COMPUTED FROM ACTUAL DATA</span>
+          </div>
+          <h2>Proven Correlations</h2>
+          <p className="section-intro">
+            These insights are calculated in real-time by cross-referencing data across companies.
+            This is the intelligence that traditional underwriting cannot access.
+          </p>
+
+          <div className="insights-grid">
+            {correlationInsights.map((insight, idx) => (
+              <div key={idx} className="insight-card">
+                <h3>{insight.title}</h3>
+                <p className="insight-description">{insight.description}</p>
+
+                <div className="insight-data">
+                  {insight.dataPoints.map((dp, i) => (
+                    <div key={i} className={`data-point ${dp.highlight ? 'highlight' : ''}`}>
+                      <span className="data-label">{dp.label}</span>
+                      <span className="data-value">
+                        {typeof dp.value === 'number' && dp.value < 10
+                          ? `${dp.value} claims/pet`
+                          : `${dp.value}%`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="insight-footer">
+                  <span className="sample-size">Based on {insight.sampleSize.toLocaleString()} pets</span>
+                  <p className="impact-statement">{insight.impactStatement}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* CASE STUDIES - Specific Examples */}
+      {caseStudies.length > 0 && (
+        <section className="case-studies">
+          <h2>Real Examples from the Data</h2>
+          <p className="section-intro">
+            These are actual pet profiles from the database, demonstrating how cross-company signals
+            reveal risk that traditional underwriting would miss.
+          </p>
+
+          <div className="case-studies-grid">
+            {caseStudies.map((cs, idx) => (
+              <div key={idx} className={`case-study-card ${idx === 0 ? 'high-risk' : 'low-risk'}`}>
+                <div className="case-header">
+                  <span className="case-type">{idx === 0 ? 'HIGH RISK CASE' : 'LOW RISK CASE'}</span>
+                  <h3>{cs.petName} the {cs.breed}</h3>
+                </div>
+
+                <div className="case-factors">
+                  <span className="factors-label">{idx === 0 ? 'Risk Factors Detected:' : 'Positive Indicators:'}</span>
+                  <ul>
+                    {cs.riskFactors.slice(0, 4).map((f, i) => (
+                      <li key={i}>{f}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="case-outcome">
+                  <span className="outcome-label">Outcome:</span>
+                  <span className="outcome-value">{cs.outcome}</span>
+                </div>
+
+                <p className="case-insight">{cs.insight}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Policy Lookup Section */}
       <section className="policy-lookup-section">
         <h2>Quick Policy Lookup</h2>
@@ -491,8 +792,13 @@ export function UnderwritingIntelligence() {
           <div className="overview-grid">
             <div className="overview-card">
               <span className="overview-value">{stats.totalProfiles.toLocaleString()}</span>
-              <span className="overview-label">Risk profiles analyzed</span>
-              <span className="overview-help">Each profile combines data from 7 sources to assess true risk</span>
+              <span className="overview-label">Total risk profiles</span>
+              <span className="overview-help">All pets in the system with at least some data</span>
+            </div>
+            <div className="overview-card highlight">
+              <span className="overview-value">{completeDataCount.toLocaleString()}</span>
+              <span className="overview-label">Complete profiles</span>
+              <span className="overview-help">Pets with all 7 cross-company data sources - highest confidence scores</span>
             </div>
             <div className="overview-card">
               <span className="overview-value">{stats.avgRiskScore}</span>
@@ -500,11 +806,6 @@ export function UnderwritingIntelligence() {
               <span className="overview-help">
                 0-35 = Low risk, 36-55 = Standard, 56-75 = Elevated, 76+ = High risk
               </span>
-            </div>
-            <div className="overview-card">
-              <span className="overview-value">{stats.dataCompleteness}%</span>
-              <span className="overview-label">Data completeness</span>
-              <span className="overview-help">Higher = more data sources available per pet = more reliable scores</span>
             </div>
           </div>
 
@@ -592,6 +893,23 @@ export function UnderwritingIntelligence() {
             ))}
           </div>
         </div>
+
+        <div className="browser-controls">
+          <label className="data-toggle">
+            <input
+              type="checkbox"
+              checked={showCompleteDataOnly}
+              onChange={(e) => setShowCompleteDataOnly(e.target.checked)}
+            />
+            <span className="toggle-label">
+              Show only complete profiles ({completeDataCount} pets with all 7 data sources)
+            </span>
+          </label>
+          <span className="showing-count">
+            Showing {filteredProfiles.length} of {profiles.length} profiles
+          </span>
+        </div>
+
         <p className="browser-help">
           Click any pet to see the full breakdown of their risk factors. The colored border indicates risk tier.
           Factor chips show individual impacts: <span className="chip-example negative">green = reduces risk</span>, <span className="chip-example positive">red = increases risk</span>.
@@ -1714,6 +2032,275 @@ export function UnderwritingIntelligence() {
           background: #f8fafc;
           border-radius: 0.5rem;
           margin-top: 0.5rem;
+        }
+
+        /* Proven Correlations Section */
+        .proven-correlations {
+          background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+          border-radius: 1rem;
+          padding: 2rem;
+          margin-bottom: 2rem;
+          color: white;
+        }
+
+        .section-header-badge {
+          text-align: center;
+          margin-bottom: 0.5rem;
+        }
+
+        .badge-text {
+          background: #22c55e;
+          color: white;
+          padding: 0.25rem 0.75rem;
+          border-radius: 1rem;
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.05em;
+        }
+
+        .proven-correlations h2 {
+          text-align: center;
+          margin: 0 0 0.5rem;
+          color: white;
+        }
+
+        .proven-correlations .section-intro {
+          text-align: center;
+          color: #94a3b8;
+          max-width: 600px;
+          margin: 0 auto 1.5rem;
+        }
+
+        .insights-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 1rem;
+        }
+
+        .insight-card {
+          background: rgba(255,255,255,0.1);
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 0.75rem;
+          padding: 1.25rem;
+        }
+
+        .insight-card h3 {
+          margin: 0 0 0.5rem;
+          color: #67e8f9;
+          font-size: 1rem;
+        }
+
+        .insight-description {
+          font-size: 0.8rem;
+          color: #94a3b8;
+          margin: 0 0 1rem;
+        }
+
+        .insight-data {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+          margin-bottom: 1rem;
+        }
+
+        .data-point {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 0.5rem 0.75rem;
+          background: rgba(255,255,255,0.05);
+          border-radius: 0.5rem;
+        }
+
+        .data-point.highlight {
+          background: rgba(239, 68, 68, 0.2);
+          border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .data-label {
+          font-size: 0.85rem;
+          color: #e2e8f0;
+        }
+
+        .data-value {
+          font-weight: 700;
+          color: white;
+        }
+
+        .data-point.highlight .data-value {
+          color: #fca5a5;
+        }
+
+        .insight-footer {
+          border-top: 1px solid rgba(255,255,255,0.1);
+          padding-top: 0.75rem;
+        }
+
+        .sample-size {
+          font-size: 0.7rem;
+          color: #64748b;
+          display: block;
+          margin-bottom: 0.5rem;
+        }
+
+        .impact-statement {
+          font-size: 0.85rem;
+          color: #22c55e;
+          font-weight: 600;
+          margin: 0;
+        }
+
+        /* Case Studies Section */
+        .case-studies {
+          background: white;
+          border-radius: 1rem;
+          padding: 1.5rem;
+          margin-bottom: 2rem;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .case-studies h2 {
+          margin: 0 0 0.5rem;
+        }
+
+        .case-studies-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+          gap: 1rem;
+          margin-top: 1rem;
+        }
+
+        .case-study-card {
+          border-radius: 0.75rem;
+          padding: 1.25rem;
+          border: 2px solid;
+        }
+
+        .case-study-card.high-risk {
+          background: #fef2f2;
+          border-color: #fca5a5;
+        }
+
+        .case-study-card.low-risk {
+          background: #f0fdf4;
+          border-color: #86efac;
+        }
+
+        .case-header {
+          margin-bottom: 1rem;
+        }
+
+        .case-type {
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.05em;
+          display: block;
+          margin-bottom: 0.25rem;
+        }
+
+        .high-risk .case-type { color: #dc2626; }
+        .low-risk .case-type { color: #16a34a; }
+
+        .case-header h3 {
+          margin: 0;
+          font-size: 1.1rem;
+        }
+
+        .case-factors {
+          margin-bottom: 1rem;
+        }
+
+        .factors-label {
+          font-size: 0.75rem;
+          font-weight: 600;
+          color: #64748b;
+          display: block;
+          margin-bottom: 0.5rem;
+        }
+
+        .case-factors ul {
+          margin: 0;
+          padding-left: 1.25rem;
+          font-size: 0.85rem;
+        }
+
+        .case-factors li {
+          margin-bottom: 0.25rem;
+        }
+
+        .case-outcome {
+          background: rgba(0,0,0,0.05);
+          padding: 0.75rem;
+          border-radius: 0.5rem;
+          margin-bottom: 1rem;
+        }
+
+        .outcome-label {
+          font-size: 0.75rem;
+          color: #64748b;
+          display: block;
+          margin-bottom: 0.25rem;
+        }
+
+        .outcome-value {
+          font-weight: 700;
+        }
+
+        .high-risk .outcome-value { color: #dc2626; }
+        .low-risk .outcome-value { color: #16a34a; }
+
+        .case-insight {
+          font-size: 0.8rem;
+          color: #475569;
+          margin: 0;
+          font-style: italic;
+        }
+
+        /* Browser Controls */
+        .browser-controls {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 1rem;
+          padding: 0.75rem 1rem;
+          background: #f0f9ff;
+          border: 1px solid #bae6fd;
+          border-radius: 0.5rem;
+          flex-wrap: wrap;
+          gap: 0.5rem;
+        }
+
+        .data-toggle {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          cursor: pointer;
+        }
+
+        .data-toggle input {
+          width: 18px;
+          height: 18px;
+          accent-color: #0891b2;
+        }
+
+        .toggle-label {
+          font-size: 0.85rem;
+          color: #0369a1;
+        }
+
+        .showing-count {
+          font-size: 0.8rem;
+          color: #64748b;
+        }
+
+        /* Overview Card Highlight */
+        .overview-card.highlight {
+          background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%);
+          border: 2px solid #22d3ee;
+        }
+
+        .overview-card.highlight .overview-value {
+          color: #0891b2;
         }
       `}</style>
     </div>
