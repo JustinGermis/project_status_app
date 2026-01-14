@@ -16,7 +16,6 @@ import {
   HelpCircle,
   ChevronDown,
   ChevronUp,
-  Zap,
   Target,
   FlaskConical
 } from 'lucide-react'
@@ -138,20 +137,20 @@ function SyntheticDataExplainer() {
 
   const faqs: FAQItem[] = [
     {
-      question: "Is this real data?",
-      answer: "No—and that's intentional. This is Phase 1: Opportunity Discovery. We use synthetic data to rapidly explore 120+ potential applications without the cost, time, or privacy concerns of integrating real datasets. Phase 2 validates the most promising opportunities with actual data."
+      question: "Why synthetic data instead of real data?",
+      answer: "Synthetic data lets us explore possibilities quickly. Instead of spending months integrating real datasets before knowing if an idea is worth pursuing, we can prototype and experience how solutions might look and feel—then decide together which ones deserve the investment of real data integration."
     },
     {
-      question: "If it's synthetic, how can we trust the insights?",
-      answer: "The synthetic data isn't random—it's modeled with constraints based on published research (canine health studies, pet owner behavior, insurance actuarial data). The correlations are 'directionally correct': activity drops before illness, premium food correlates with fewer GI claims. These are testable hypotheses, not production conclusions."
+      question: "How is the synthetic data created?",
+      answer: "It's not random. The data is modeled using published research on pet health, owner behavior, and insurance patterns. The relationships between data points (like activity drops before illness, or food quality affecting health outcomes) reflect real-world patterns—we just don't know the exact magnitudes until we validate with real data."
     },
     {
-      question: "What's the point if we still need real data later?",
-      answer: "Speed and de-risking. Traditional approach: 6-12 months negotiating data access, then discovering most ideas don't work. Our approach: 2 weeks to identify the 5-7 high-probability opportunities worth pursuing. We've already 'failed fast' on 140+ ideas so you invest only in winners."
+      question: "Can we trust what we're seeing?",
+      answer: "Think of these as realistic previews, not final answers. The correlations point in the right direction based on research, but the specific numbers will be refined when we integrate actual data. The value is in experiencing the concept and deciding if it's worth pursuing further."
     },
     {
-      question: "How accurate are the correlations shown?",
-      answer: "The magnitude may differ from reality, but the direction and relationships are grounded in research. For example, we know activity monitoring predicts illness—our synthetic data models this at ~75% correlation. Real-world validation in Phase 2 will refine these numbers, but the opportunity itself is proven."
+      question: "What happens next?",
+      answer: "You tell us which possibilities are most interesting to your business. For the ones worth pursuing, Phase 2 involves integrating real data to validate the hypotheses and refine the models. This approach means you invest in real data integration only for ideas that have already proven compelling."
     }
   ]
 
@@ -164,7 +163,7 @@ function SyntheticDataExplainer() {
       boxShadow: '0 4px 20px rgba(99, 102, 241, 0.15)'
     }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', marginBottom: '16px' }}>
         <div style={{
           width: '48px',
           height: '48px',
@@ -179,13 +178,27 @@ function SyntheticDataExplainer() {
         </div>
         <div>
           <h2 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 700, color: '#e0e7ff' }}>
-            What You're Looking At: AI-Accelerated Prototypes
+            Exploring What's Possible
           </h2>
           <p style={{ margin: 0, fontSize: '14px', color: '#a5b4fc' }}>
-            Phase 1 exploration using synthetic data to identify high-value opportunities
+            Interactive prototypes showing how combined data could create new value
           </p>
         </div>
       </div>
+
+      {/* Main explanation */}
+      <p style={{
+        margin: '0 0 20px',
+        fontSize: '14px',
+        color: '#c7d2fe',
+        lineHeight: 1.7,
+        paddingLeft: '64px'
+      }}>
+        When you combine data from different companies, new possibilities emerge at the intersections.
+        Activity data meets health records. Nutrition choices meet insurance claims. Social connections meet vaccination status.
+        These prototypes let you <strong style={{ color: '#e0e7ff' }}>experience</strong> what those intersections could feel like as real products—before
+        committing to the complex work of actual data integration.
+      </p>
 
       {/* Value Props */}
       <div style={{
@@ -201,25 +214,11 @@ function SyntheticDataExplainer() {
           border: '1px solid rgba(165, 180, 252, 0.2)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <Zap size={18} color="#a5b4fc" />
-            <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>2 Weeks vs 12 Months</span>
+            <Database size={18} color="#a5b4fc" />
+            <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>The Schemas</span>
           </div>
           <p style={{ margin: 0, fontSize: '13px', color: '#a5b4fc', lineHeight: 1.5 }}>
-            Compressed discovery timeline. Test ideas before committing to data integration.
-          </p>
-        </div>
-        <div style={{
-          background: 'rgba(255, 255, 255, 0.08)',
-          borderRadius: '12px',
-          padding: '16px',
-          border: '1px solid rgba(165, 180, 252, 0.2)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <Target size={18} color="#a5b4fc" />
-            <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>120+ Ideas Explored</span>
-          </div>
-          <p style={{ margin: 0, fontSize: '13px', color: '#a5b4fc', lineHeight: 1.5 }}>
-            Already failed fast on most. What remains are the highest-probability opportunities.
+            We mapped the data structures across all four companies. This reveals where valuable intersections exist.
           </p>
         </div>
         <div style={{
@@ -230,10 +229,24 @@ function SyntheticDataExplainer() {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
             <FlaskConical size={18} color="#a5b4fc" />
-            <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>Testable Hypotheses</span>
+            <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>The Synthetic Data</span>
           </div>
           <p style={{ margin: 0, fontSize: '13px', color: '#a5b4fc', lineHeight: 1.5 }}>
-            Not production insights—directionally correct models ready for Phase 2 validation.
+            Realistic sample data lets us build working prototypes you can actually interact with and evaluate.
+          </p>
+        </div>
+        <div style={{
+          background: 'rgba(255, 255, 255, 0.08)',
+          borderRadius: '12px',
+          padding: '16px',
+          border: '1px solid rgba(165, 180, 252, 0.2)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <Target size={18} color="#a5b4fc" />
+            <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>The Outcome</span>
+          </div>
+          <p style={{ margin: 0, fontSize: '13px', color: '#a5b4fc', lineHeight: 1.5 }}>
+            You choose which possibilities to pursue. Real data integration happens only for ideas that earn it.
           </p>
         </div>
       </div>
@@ -242,7 +255,7 @@ function SyntheticDataExplainer() {
       <div style={{ borderTop: '1px solid rgba(165, 180, 252, 0.2)', paddingTop: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
           <HelpCircle size={18} color="#a5b4fc" />
-          <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>Common Questions</span>
+          <span style={{ fontWeight: 600, color: '#e0e7ff', fontSize: '14px' }}>Questions You Might Have</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {faqs.map((faq, index) => (
@@ -279,7 +292,7 @@ function SyntheticDataExplainer() {
                 <div style={{
                   padding: '0 16px 12px',
                   fontSize: '13px',
-                  color: '#a5b4fc',
+                  color: '#c7d2fe',
                   lineHeight: 1.6
                 }}>
                   {faq.answer}
@@ -616,20 +629,59 @@ export function AppsIndex() {
           </Link>
         </div>
 
+        {/* Example Apps Introduction */}
+        <div style={{
+          background: 'white',
+          borderRadius: '12px',
+          padding: '20px 24px',
+          marginBottom: '32px',
+          border: '1px solid #e5e7eb',
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: '16px'
+        }}>
+          <div style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '10px',
+            background: '#f0fdf4',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}>
+            <Lightbulb size={20} color="#16a34a" />
+          </div>
+          <div>
+            <h3 style={{ margin: '0 0 8px', fontSize: '16px', fontWeight: 600, color: '#111827' }}>
+              Example Applications
+            </h3>
+            <p style={{ margin: 0, fontSize: '14px', color: '#6b7280', lineHeight: 1.6 }}>
+              These apps are <strong style={{ color: '#374151' }}>illustrative examples</strong>, not recommendations.
+              We selected a handful to show different types of value that become possible when datasets intersect.
+              The same approach can generate many other applications—the specific examples here are starting points for conversation,
+              not a predetermined roadmap.
+            </p>
+          </div>
+        </div>
+
         {/* Customer-Facing Apps */}
         <div style={{ marginBottom: '48px' }}>
           <h2 style={{
             fontSize: '24px',
             fontWeight: 600,
             color: '#111827',
-            marginBottom: '24px',
+            marginBottom: '8px',
             display: 'flex',
             alignItems: 'center',
             gap: '12px'
           }}>
             <User size={24} style={{ color: '#2563eb' }} />
-            Customer-Facing Apps
+            Customer-Facing Examples
           </h2>
+          <p style={{ margin: '0 0 24px', fontSize: '14px', color: '#6b7280' }}>
+            Products that could help pet owners make better decisions
+          </p>
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
@@ -647,14 +699,17 @@ export function AppsIndex() {
             fontSize: '24px',
             fontWeight: 600,
             color: '#111827',
-            marginBottom: '24px',
+            marginBottom: '8px',
             display: 'flex',
             alignItems: 'center',
             gap: '12px'
           }}>
             <Building2 size={24} style={{ color: '#d97706' }} />
-            Internal Business Tools
+            Internal Tool Examples
           </h2>
+          <p style={{ margin: '0 0 24px', fontSize: '14px', color: '#6b7280' }}>
+            Tools that could improve business operations and decision-making
+          </p>
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
